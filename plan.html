@@ -126,6 +126,8 @@ a{color:var(--brand-accent-text)}
 /* ---- printable family handout ---- */
 #handout{display:none}
 @media print{
+  body.is-draft #handout{display:none !important}
+  body.is-draft::before{content:"Draft protocol: no handout is printed until it is reviewed.";display:block;font:14pt/1.4 sans-serif;padding:0.5in}
   .wrap{display:none}
   #handout{display:block;font:12.5pt/1.55 var(--brand-font-body);color:#000;padding:0 .25in}
   #handout h1{font-size:1.5em;margin-bottom:2px}
@@ -170,7 +172,15 @@ a{color:var(--brand-accent-text)}
             <option value="advance">Phase advance (step earlier + wake anchor)</option>
             <option value="chrono">Chronotherapy (progressive delay — supervised)</option>
           </optgroup>
+          <optgroup label="Insomnia — CBT-I (draft, pending clinical review)">
+            <option value="restrict">Sleep restriction (DRAFT)</option>
+            <option value="stimulus">Stimulus control (DRAFT)</option>
+          </optgroup>
         </select>
+        <div class="supervise" id="draftFlag" style="display:none">
+          ⚠ Draft protocol. Parameters marked [TBD] await clinical review, so the
+          link, QR code and handout are turned off for this template.
+        </div>
         <div class="supervise" id="superviseFlag" style="display:none">
           ⚠ Chronotherapy is a supervised, ~1-week commitment: sleep moves around the clock,
           school/work need coordination, and relapse is likely without a strict maintenance
@@ -386,6 +396,24 @@ const PROTOCOLS = {
       {id:"chr1",label:"Sleep ONLY in the scheduled window — no naps, no dozing outside it"},
       {id:"chr2",label:"Keep the schedule all 7 days during the shift — no exceptions"}],
     note:"For about a week your sleep moves later around the clock until it lands at the target — then we hold it there, hard." },
+  /* DRAFT — CBT-I templates. Every [TBD] parameter awaits review with
+     Dr. Garay before these can issue plans (draft:true gates the link/QR). */
+  restrict: { mode:"advance", draft:true,
+    targets:{bed:"23:00",wake:"06:30"}, fade:{on:false},
+    checklist:[T.anchor,
+      {id:"sr1",label:"In bed only during your sleep window: [TBD] to [TBD]"},
+      {id:"sr2",label:"Out of bed at the same time every morning, even after a bad night"},
+      {id:"sr3",label:"No naps or dozing outside the window [TBD by age]"},
+      {id:"sr4",label:"Window adjusted weekly from your diary: [TBD rule]"}],
+    note:"[TBD] Short window on purpose — it builds sleep pressure so sleep comes faster and stays solid. We widen it as sleep improves." },
+  stimulus: { mode:"advance", draft:true,
+    targets:{bed:"22:30",wake:"06:30"}, fade:{on:false},
+    checklist:[T.anchor,
+      {id:"sc1",label:"Go to bed only when sleepy"},
+      {id:"sc2",label:"Awake about [TBD] minutes? Get up, do something calm in dim light, return when sleepy"},
+      {id:"sc3",label:"Bed is for sleep only: no phone, screens, or homework in bed"},
+      {id:"sc4",label:"Naps: [TBD by age]"}],
+    note:"[TBD] The goal is to teach your brain that bed means sleep." },
 };
 function applyProtocol(id){
   const p = PROTOCOLS[id]; if(!p) return;
@@ -479,6 +507,8 @@ function render(){
   $("#wkendRow").style.display = $("#wkend").checked ? "grid" : "none";
   $("#fadeRow").style.display  = $("#useFade").checked ? "block" : "none";
   $("#superviseFlag").style.display = $("#protocol").value==="chrono" ? "block" : "none";
+  const isDraft = !!(PROTOCOLS[$("#protocol").value]||{}).draft;
+  $("#draftFlag").style.display = isDraft ? "block" : "none";
   $("#chronoReview").textContent = ($("#protocol").value==="chrono" && !$("#dreview").value)
     ? " ⚠ Set a review date above." : "";
 
@@ -539,11 +569,22 @@ function render(){
 
   /* link + QR */
   const p = payload(), json=JSON.stringify(p);
-  const link = APP_URL+"#plan="+b64url(json);
-  $("#linkline").textContent = link;
-  const qrOk = drawQR($("#qr"), link);
-  $("#bytes").textContent = json.length+" bytes"+(qrOk?" — one QR code":"")+
-    (qrOk?"":" (QR library missing — use the link)");
+  const link = isDraft ? "" : APP_URL+"#plan="+b64url(json);
+  $("#copyLink").disabled = isDraft; $("#printBtn").disabled = isDraft;
+  /* the browser's own Print (Cmd/Ctrl+P) skips the disabled button: the
+     print stylesheet hides the handout while a draft is selected */
+  document.body.classList.toggle("is-draft", isDraft);
+  let qrOk = false;
+  if(isDraft){
+    $("#linkline").textContent = "Draft protocol: no link issued.";
+    const c=$("#qr"); c.getContext("2d").clearRect(0,0,c.width,c.height);
+    $("#bytes").textContent = "";
+  } else {
+    $("#linkline").textContent = link;
+    qrOk = drawQR($("#qr"), link);
+    $("#bytes").textContent = json.length+" bytes"+(qrOk?" — one QR code":"")+
+      (qrOk?"":" (QR library missing — use the link)");
+  }
 
   /* handout */
   $("#hFrom").textContent = "From "+who+" · starts "+fmtD(start)+

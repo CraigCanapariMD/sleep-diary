@@ -281,7 +281,9 @@ additional small-practice grant](LICENSE). In plain English:
   software into any paid product or service (apps, platforms, EHR
   integrations, coaching programs, white-labels) at any size.
 
-Versions published on or before 2026-07-11 were MIT-licensed and remain so.
+Versions published on 2026-07-11 between 16:06 and 21:15 US Eastern (commits
+d0dc4d5–62f96f4) were MIT-licensed and remain so; earlier versions were
+published without a license.
 Chart format inspired by the Mindell & Owens pediatric sleep log. Not a
 medical device; provides no diagnosis or treatment advice. Sleep-duration reference
 values are cited in the app and above.
