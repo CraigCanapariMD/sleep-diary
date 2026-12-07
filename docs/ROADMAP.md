@@ -3,6 +3,16 @@
 **Status:** approved by Craig 2026-11-09. This is the working plan; the README
 roadmap summarizes it. Decisions D1–D5 are settled (see the end).
 
+> **Scope of this iteration — decided 2026-12-07 (Craig).** The first clinic
+> release, the one that goes through the YNHH/Yale security review, is the
+> **family diary only**. The clinician-facing side (the plan builder in
+> `plan.html`, plans arriving in the diary, and a clinician dashboard) is
+> important and stays on the roadmap, but it **needs a hard look** before it
+> is built further or shipped: what clinicians actually need, how it fits
+> clinic workflow, and what a second review would cover. Phase 2 below is
+> parked until then. Open question for the IT meeting (2026-12-08): what is
+> the process for adding functionality after the first review?
+
 **Inputs:** README roadmap; docs/HANDOFF.md (pre-security-review plan);
 Dr. Danielle Garay meeting, 9/8/26 (items cited as **G1–G15**); and three
 papers:
@@ -61,6 +71,10 @@ from lights out.
 
 ## Phase 2 — Clinical content in the plan builder (needs Garay review)
 
+**Parked 2026-12-07:** not part of the first clinic release; comes back after
+the clinician-side hard look (see the scope note at the top). The CBT-I
+drafts already written stay gated (`draft:true`).
+
 Builds on Phase 1's fields. Each template stays `draft:true` until Danielle
 signs off its [TBD] values.
 
@@ -95,6 +109,21 @@ code, keep Drive backup off, add a CSP, review how untrusted input is
 handled, add the disclaimer, SECURITY.md, tag `clinic-v1.0`, then the
 one-page description and data-flow diagram. **Freeze when the intake date is
 set**, and ship whatever of Phases 1–2 is finished; drafts stay gated.
+
+**Diary-only scope (2026-12-07):** the reviewed build is the family diary.
+Open decision before the freeze: does the clinic build also drop the
+in-diary plan support (the `#plan=` link, plan card, targets and adherence
+table), the way the consultant-sync code is being dropped, or keep it in as
+an inactive path? Dropping it gives the smallest review surface; it stays
+recoverable in git either way.
+
+**Clinician side — the hard look (after the first release):**
+1. What clinicians need from the diary: plans and targets, a pre-visit
+   summary, a dashboard across patients, or less than that.
+2. Where it lives in clinic workflow (MyChart, Epic, a separate page).
+3. Whether any of it needs data to leave the phone, which the current
+   no-server design rules out.
+4. The review path for adding it, per IT's answer on adding functionality.
 
 Reminders for the review ("how do families get reminded?"): see decision D2.
 
