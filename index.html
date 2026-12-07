@@ -1403,15 +1403,10 @@ function renderDiary(){
   const ids = Object.keys(state.children);
   const setup = el("div",{class:"card"});
   setup.append(el("h2",null,"Setup"));
-  if (ids.length > 1 || true){
+  /* the child picker only appears once there is a choice to make; adding a
+     child is its own visible button below */
+  if (ids.length > 1){
     const sel = el("select",{onchange:ev=>{
-      if (ev.target.value === "__add__"){
-        const id = "c"+Date.now();
-        state.children[id] = blankChild();
-        state.activeChild = id;
-        saveState(); render();
-        return;
-      }
       state.activeChild = ev.target.value; saveState(); render();
     }});
     ids.forEach(id=>{
@@ -1419,7 +1414,6 @@ function renderDiary(){
       sel.append(el("option",{value:id, ...(id===state.activeChild?{selected:""}:{})},
         (c.settings.initials || "Unnamed child") + " ("+Object.keys(c.entries).length+" nights)"));
     });
-    sel.append(el("option",{value:"__add__"},"+ Add another child…"));
     setup.append(el("label",null,"Child"), sel);
   }
   setup.append(
@@ -1428,7 +1422,22 @@ function renderDiary(){
       oninput:e=>{ cur().settings.initials = e.target.value.trim(); saveState(); $("#hdrSub").textContent = headerSub(); }}),
     el("label",null,"Child's age group (adds sleep-need comparison to the report)"),
     /* re-render so the "who fills this in" default follows the age group */
-    el("select",{onchange:e=>{ cur().settings.ageBand = e.target.value; saveState(); renderDiary(); }},
+    el("select",{onchange:e=>{
+      /* the age group changes which questions are asked and the report's
+         sleep-need comparison for nights already recorded, so moving an
+         existing diary to another group asks first; choosing one for the
+         first time doesn't */
+      const was = cur().settings.ageBand, to = e.target.value;
+      if (was && to !== was && sortedEntries().length){
+        const name = k => AGE_BANDS[k] ? AGE_BANDS[k].label : "not set";
+        if (!confirm("Change the age group from "+name(was)+" to "+name(to)+"?\n\n"
+            +"This changes which questions the diary asks and the sleep-need comparison in the report, "
+            +"including for nights already recorded. The recorded nights themselves are not changed.")){
+          e.target.value = was; return;
+        }
+      }
+      cur().settings.ageBand = to; saveState(); renderDiary();
+    }},
       el("option",{value:""},"Not set — no comparison shown"),
       Object.keys(AGE_BANDS).map(k=>
         el("option",{value:k, ...(cur().settings.ageBand===k?{selected:""}:{})}, AGE_BANDS[k].label))),
@@ -1457,6 +1466,12 @@ function renderDiary(){
           }}, r.enabled ? "Reminder on" : "Turn on"))
     );
   }
+  setup.append(el("button",{class:"btn-ghost",style:"margin-top:8px;padding-left:0;display:block",onclick:()=>{
+    const id = "c"+Date.now();
+    state.children[id] = blankChild();
+    state.activeChild = id;
+    saveState(); render();
+  }},"+ Add another child"));
   if (ids.length > 1){
     setup.append(el("button",{class:"btn-danger",style:"margin-top:8px;padding-left:0",onclick:()=>{
       const c = cur();

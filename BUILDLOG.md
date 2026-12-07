@@ -535,6 +535,28 @@ CACHE_VERSION 2.6.0 → 2.7.0, demo and www rebuilt.
 Talking point: the question came from writing a slide that said "about a
 minute each morning", and noticing the app assumed it was *only* the morning.
 
+### 2026-12-07 (later) — Setup safeguards: age group asks first, adding a child is visible
+Craig, trying the new folded Setup: "✎ change" opens the full card, and a
+parent could change the child's age group by accident. That matters more
+than it looks. The age group decides the teen-only fields, the sleep-onset
+questions, the nap question, the "Fed" waking option, and the report's
+sleep-need comparison, which is recalculated for nights already recorded.
+Locking it was considered and rejected (children age into the next band,
+and a wrong pick at setup needs fixing), so moving a diary that has
+recorded nights from one age group to another now asks first, naming both
+groups and saying the recorded nights themselves are not changed. Picking
+an age group for the first time doesn't ask. Second, adding a child was
+hidden as the last option in the child dropdown, which a one-child family
+never opens; it is now a visible "+ Add another child" button, and the
+dropdown only appears once there are two children to choose between.
+Verified in the browser with synthetic data: cancel keeps Toddler (and the
+dropdown snaps back), OK switches to Preschooler, the add button opens Setup
+for the new child, and the new child's first age pick doesn't ask.
+CACHE_VERSION 2.7.0 → 2.7.1, demo and www rebuilt.
+Talking point: a setting you fill in once and a setting you can break by
+tapping the wrong line are the same field. Folding it made the second one
+easier.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26
