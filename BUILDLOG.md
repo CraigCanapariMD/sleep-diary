@@ -598,6 +598,31 @@ CACHE_VERSION 2.7.1 → 2.7.2, demo and www rebuilt.
 Talking point: the worst usability bugs weren't confusing screens. They
 were the ones that quietly lost data.
 
+### 2026-12-07 — Accessibility audit and fixes (v2.7.3)
+Checked the newest code with in-page scripts (no outside checker could be
+loaded) and fixed all nine findings:
+1. Every form label is now tied to its field (a small pass after each
+   render links a label to the field that follows it), so screen readers
+   say "Woke at, time" instead of "time".
+2. Recorded-night rows are real buttons with a full spoken name, so
+   keyboard and screen-reader users can open a past night.
+3. Pop-up messages ("Night saved") are announced (role="status").
+4. Every button is at least 44px tall; the chips were 33px.
+5. Smallest text raised: card headings 14px, labels, hints and chips 14.5px,
+   tables 14px.
+6. A 3px teal focus ring on buttons for keyboard users.
+7. The tab bar is one Tab stop; arrow keys, Home and End move between tabs.
+8. The summary tables have captions for screen readers.
+9. The erase button's red is a shade deeper (4.48:1 → 6.1:1).
+Passed already: contrast elsewhere in light and dark, chart text
+alternatives, no sideways scrolling at 320px, zoom allowed, reading level
+about grade 2 on the entry form and grade 6 on Share.
+Not done: testing with real VoiceOver and TalkBack.
+CACHE_VERSION 2.7.2 → 2.7.3, demo and www rebuilt.
+Talking point: most of the fixes were invisible. Sighted mouse users see
+almost no change; screen-reader users go from stuck to able to log a night.
+
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26
