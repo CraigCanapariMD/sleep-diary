@@ -115,7 +115,8 @@ Open decision before the freeze: does the clinic build also drop the
 in-diary plan support (the `#plan=` link, plan card, targets and adherence
 table), the way the consultant-sync code is being dropped, or keep it in as
 an inactive path? Dropping it gives the smallest review surface; it stays
-recoverable in git either way.
+recoverable in git either way. To be asked at the IT meeting (2026-12-08):
+which do they prefer to review?
 
 **Clinician side — the hard look (after the first release):**
 1. What clinicians need from the diary: plans and targets, a pre-visit
