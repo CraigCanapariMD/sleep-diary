@@ -557,6 +557,47 @@ Talking point: a setting you fill in once and a setting you can break by
 tapping the wrong line are the same field. Folding it made the second one
 easier.
 
+### 2026-12-07 (evening) — Usability audit, first fixes
+Craig asked for a usability pass: where might parents get confused? I
+walked the app at phone width with synthetic data (first run, a morning
+entry, Chart, Summary, Share) and listed 15 findings. Four could lose or
+corrupt data, and those went first, with two quick ones:
+1. Restoring a backup on a new phone left the family looking at the empty
+   "Unnamed child" the phone starts with, the restored diary hidden in the
+   child dropdown. An unused placeholder child is now removed and the
+   restored diary opens.
+2. Restore silently replaced nights already on the phone. Now, if the
+   backup's version of a night differs, it asks once ("OK: use the
+   backup's version. Cancel: keep what's on this phone."). Identical nights
+   are skipped and no longer counted as "updated".
+3. A half-entered night vanished when the parent glanced at another tab,
+   and Cancel discarded edits without asking. The open form is now kept
+   and reattached when the parent comes back, and Cancel asks only if
+   something changed.
+4. The very first night opened with made-up times (8:00 PM, 6:30 AM) that
+   looked like answers and could be saved untouched. With no previous night
+   the times now start blank: "Your best guess is fine."
+5. The Share tab showed families a developer note ("set GOOGLE_CLIENT_ID in
+   the app file"). Gone, and the backup text only mentions Google Drive
+   when Drive backup is actually set up.
+6. The pasted text summary ran columns together ("6:05 AM6:25 AM", "9 h 30
+   min88%") and printed a one-hour nap as "1 h )". Columns are wider, an
+   overflowing value always keeps two spaces after it, and whole hours
+   print as "1 h".
+Verified in the browser on a cleared phone: blank first night; untouched
+Cancel doesn't ask; restore lands on the restored child (21 nights, no
+leftover placeholder); a second identical restore asks nothing; with two
+nights changed on the phone, Cancel kept both and OK replaced both;
+lights out typed on a missed night survived a trip to the Chart tab with
+its date intact; Cancel after an edit asked. examples/sample-summary.txt is
+left as is: regenerating it would change the numbers the IT deck quotes.
+Still open from the audit, for Craig and Dr. Garay: diary periods (the
+summary always spans every night ever recorded, and a gap shows dozens of
+"missing" nights) and a plainer parent-facing summary.
+CACHE_VERSION 2.7.1 → 2.7.2, demo and www rebuilt.
+Talking point: the worst usability bugs weren't confusing screens. They
+were the ones that quietly lost data.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26
