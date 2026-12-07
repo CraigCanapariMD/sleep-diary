@@ -498,6 +498,43 @@ columns, REDCap dictionary updated.
 Talking point: the cheapest question is one the app answers for you and
 lets you correct. The trick is remembering which answers were yours.
 
+### 2026-12-07 — "Right now": bedtime and naps as they happen
+Craig's question while preparing the YNHH IT overview: the diary assumes
+everything is entered the next morning, so what if a parent wants to log
+bedtime and naps as they happen? It couldn't: a night was one record, and
+Save was blocked until all four main times were filled in. Now a "Right
+now" card sits at the top of the Diary tab with one big button for the
+time of day: Nap started / Nap ended from 5 AM to 7 PM, Lights out now
+from 5 PM to 4 AM, and in the morning "Finish last night" with a line
+saying what was recorded. Each tap goes into a per-child draft
+(`child.live`, keyed by the evening the night began; a lights out after
+midnight belongs to the night before), never into `entries`, so the chart,
+report, exports and missing-night chips only ever see finished nights.
+Each recorded time has −5 / −10 / Undo for the parent who taps late. The
+morning form starts from the recorded times instead of the previous
+night's ("Filled in from what you recorded at the time…"); a carried
+"fell asleep" earlier than tonight's lights out moves to lights out, and
+teen diaries start "got into bed" there too. A silent `live` flag on the
+saved night lets the logging line say "Lights out recorded at the time on
+N of M nights", and it is dropped if the parent then changes that time in
+the form. Not offered: "fell asleep now" (onset is an estimate you make in
+the morning) and night wakings (that means a phone in hand at 3 AM).
+Drafts aren't in backups and expire after 14 days. Second change, found
+while placing the card: the Setup card (initials, age group, who fills it
+in) was always fully open, so on a phone the daily button sat below a
+form filled in once. It now folds to one line ("TEST · Toddler · parent
+fills in ✎ change") after the first saved night or "Done", with a one-tap
+"Switch to AB" for families with more than one child; a brand-new diary
+still opens with Setup first. Verified in the browser with the synthetic
+toddler and a faked clock: nap 1:15–2:40 PM → 85 min; lights out 7:52 PM,
+−5 → 7:47; next morning's form prefilled (19:47, nap 13:15 for 85 min),
+saved with the flag, draft cleared, report line counted it; a 12:20 AM
+lights out filed under the night before; editing it in the form dropped
+the flag; teen band, two children, and first-run order checked.
+CACHE_VERSION 2.6.0 → 2.7.0, demo and www rebuilt.
+Talking point: the question came from writing a slide that said "about a
+minute each morning", and noticing the app assumed it was *only* the morning.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26
