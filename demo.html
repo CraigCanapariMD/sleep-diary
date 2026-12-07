@@ -159,6 +159,12 @@ textarea{resize:vertical;min-height:54px}
 .onset-line{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;margin-top:8px;
   background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-text);font-weight:400;font-size:14.5px;padding:9px 11px}
 .onset-line .chg{color:var(--color-link);font-weight:700;white-space:nowrap}
+/* "Right now" card: one big button, then each recorded time with its fixes */
+.rn-line{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:15px}
+.rn-fix{display:flex;gap:6px}
+.rn-fix button{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-link);font-weight:700;font-size:13.5px;padding:6px 10px;border-radius:999px}
+/* folded Setup: one line with the child's details, plus quick child switch */
+.setup-line{margin-top:0;margin-bottom:12px}
 /* stats */
 .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stat{background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--brand-radius);padding:10px}
@@ -458,7 +464,7 @@ const KV = {
 
 /* ---------- state (v2: multiple children) ---------- */
 let state = null;
-function blankChild(){ return { settings:{ initials:"", ageBand:"", reporter:"" }, entries:{}, plan:null, planHistory:[], research:{ participantCode:"" }, sync:null }; }
+function blankChild(){ return { settings:{ initials:"", ageBand:"", reporter:"" }, entries:{}, plan:null, planHistory:[], research:{ participantCode:"" }, sync:null, live:{} }; }
 function blankState(){
   return { version:2, activeChild:"c1", children:{ c1: blankChild() },
            meta:{ lastBackupAt:null, reminder:{ enabled:false, time:"07:00" } },
@@ -481,6 +487,7 @@ function migrateState(s){
       if (!Array.isArray(c.planHistory)) c.planHistory = [];
       if (!c.research) c.research = { participantCode:"" };
       if (c.sync === undefined) c.sync = null;
+      if (!c.live || typeof c.live !== "object") c.live = {};
       if (c.sync && !Array.isArray(c.sync.pending)) c.sync.pending = [];
     });
     return s;
@@ -802,7 +809,9 @@ function loggingStats(entries){
   const next = stamped.filter(i=> i.lag === 1);
   return { stamped: stamped.length, unstamped: infos.length - stamped.length,
            nextDay: next.length, nextMorning: next.filter(i=> i.beforeNoon).length,
-           later: stamped.filter(i=> i.lag > 1).length };
+           later: stamped.filter(i=> i.lag > 1).length,
+           liveBed: entries.filter(e=> e.live && e.live.lightsOut).length,
+           total: infos.length };
 }
 function napLine(s){
   if (!s.naps.asked) return "";
@@ -815,7 +824,10 @@ function loggingLine(st){
         + (st.nextDay ? " ("+st.nextMorning+" before noon)" : "");
   if (st.later) t += "; "+st.later+" logged two or more days later";
   if (st.unstamped) t += "; "+st.unstamped+" with no log time recorded";
-  return t + ".";
+  t += ".";
+  /* "Right now" taps: lights out recorded as it happened, not next morning */
+  if (st.liveBed) t += " Lights out recorded at the time on "+st.liveBed+" of "+st.total+" night"+(st.total===1?"":"s")+".";
+  return t;
 }
 /* Age-aware plausibility notes (ROADMAP 1.4): shown inline while the parent
    types, never blocking. "Far outside" = more than 2 h beyond the
@@ -1213,6 +1225,8 @@ function installBanner(){
 /* ---------- diary view ---------- */
 let editing = null;      // date being edited, or "__new__"
 let newEntryDate = null; // preset date when adding a missed night
+let setupOpen = false;    // folded Setup card opened with "change"
+const setupDoneFor = new Set(); // children whose Setup got "Done" before a first night
 let pendingPlan = null;  // decoded #plan= capsule awaiting the family's accept
 
 function planOfferCard(){
@@ -1243,6 +1257,26 @@ function planOfferCard(){
     }},"Add this plan")
   ));
   return c;
+}
+/* The folded Setup card: who this diary is for, one tap to change, and a
+   one-tap switch for families with more than one child on the phone. */
+function setupLine(ids){
+  const s = cur().settings;
+  const bits = [s.initials || "Unnamed child"];
+  if (AGE_BANDS[s.ageBand]) bits.push(AGE_BANDS[s.ageBand].label);
+  bits.push(reporter() === "teen" ? "teen fills in" : "parent fills in");
+  const box = el("div",{class:"setup-line"});
+  box.append(el("button",{type:"button",class:"onset-line",onclick:()=>{ setupOpen = true; renderDiary(); }},
+    el("span",null, bits.join(" · ")), el("span",{class:"chg"},"✎ change")));
+  if (ids.length > 1){
+    const chips = el("div",{class:"chips"});
+    ids.filter(id=> id !== state.activeChild).forEach(id=>{
+      chips.append(el("button",{type:"button",onclick:()=>{ state.activeChild = id; saveState(); render(); }},
+        "Switch to "+(state.children[id].settings.initials || "unnamed child")));
+    });
+    box.append(chips);
+  }
+  return box;
 }
 function planCard(){
   const p = cur().plan;
@@ -1281,6 +1315,117 @@ function missingNights(){
   }
   return out;
 }
+/* ---------- "Right now": recording bedtime and naps as they happen ----------
+   A tap stores a time in a per-child draft (child.live), keyed like entries
+   by the evening the night began. Drafts are never entries: the chart, the
+   summary, the exports and the missing-night chips only see finished nights.
+   "Add last night" then starts from the recorded times. Naps belong to the
+   calendar day they happen on (= the night that follows, as in the form);
+   a lights out after midnight belongs to the night that began the evening
+   before. */
+function liveNow(){ return new Date(); }
+function hmOf(d){ return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+function liveDrafts(){
+  const c = cur();
+  if (!c.live || typeof c.live !== "object") c.live = {};
+  return c.live;
+}
+function liveDraft(date, create){
+  const L = liveDrafts();
+  if (!L[date] && create) L[date] = { naps:[], at:{} };
+  return L[date] || null;
+}
+function liveNightFor(kind, d){
+  const day = localIso(d);
+  return (kind === "lightsOut" && d.getHours() < 12) ? addDays(day, -1) : day;
+}
+function liveEmpty(dr){ return !dr || (!dr.lightsOut && !(dr.naps||[]).length); }
+/* a draft whose night was saved, emptied, or is two weeks old goes away */
+function livePrune(today){
+  const L = liveDrafts(), oldest = addDays(today, -14);
+  let changed = false;
+  Object.keys(L).forEach(d=>{
+    if (cur().entries[d] || liveEmpty(L[d]) || d < oldest){ delete L[d]; changed = true; }
+  });
+  if (changed) saveState();
+}
+function liveSummary(dr){
+  const bits = [];
+  (dr.naps||[]).forEach(n=> bits.push(n.woke ? "nap "+clockFromHM(n.asleep)+", "+n.dur+" min"
+                                              : "nap from "+clockFromHM(n.asleep)));
+  if (dr.lightsOut) bits.push("lights out "+clockFromHM(dr.lightsOut));
+  return bits.join(" · ");
+}
+function rightNowCard(){
+  const now = liveNow(), h = now.getHours(), t = hmOf(now), today = localIso(now);
+  livePrune(today);
+  const ini = cur().settings.initials;
+  const dNap = liveDraft(today, false);
+  const openNap = dNap && dNap.naps.find(n=> n.asleep && !n.woke);
+  const loNight = liveNightFor("lightsOut", now);
+  const dLo = liveDraft(loNight, false);
+  const loDone = !!(dLo && dLo.lightsOut) || !!cur().entries[loNight];
+  const yday = addDays(today, -1), dY = liveDraft(yday, false);
+  const finish = h >= 4 && h < 12 && !liveEmpty(dY) && !cur().entries[yday];
+
+  function act(fn){ fn(); saveState(); renderDiary(); }
+  const btns = [];
+  if (openNap){
+    btns.push(["Nap ended", ()=> act(()=>{
+      openNap.woke = t;
+      openNap.dur = String(Math.max(1, hmElapsed(openNap.asleep, t)));
+    })]);
+  } else if (h >= 5 && h < 19 && !(dNap && dNap.lightsOut)){
+    btns.push(["Nap started", ()=> act(()=>{
+      liveDraft(today, true).naps.push({ asleep:t, dur:"", woke:"" });
+    })]);
+  }
+  if ((h >= 17 || h < 4) && !loDone){
+    btns.push(["Lights out now", ()=> act(()=>{
+      const d = liveDraft(loNight, true);
+      d.lightsOut = t; d.at.lightsOut = now.toISOString();
+    })]);
+  }
+
+  /* what has been recorded, each with a fix for a late tap */
+  const lines = [];
+  function line(label, fixes){
+    const row = el("div",{class:"rn-line"}, el("span",null,"✓ "+label));
+    const box = el("span",{class:"rn-fix"});
+    fixes.forEach(([txt, fn, aria])=> box.append(el("button",{type:"button","aria-label":aria||txt,onclick:()=>act(fn)},txt)));
+    row.append(box);
+    lines.push(row);
+  }
+  function dropEmpty(date){ const L = liveDrafts(); if (liveEmpty(L[date])) delete L[date]; }
+  if (dNap) dNap.naps.forEach((n,i)=>{
+    const undo = ["Undo", ()=>{ dNap.naps.splice(i,1); dropEmpty(today); }, "Undo this nap"];
+    if (n.woke) line("Nap "+clockFromHM(n.asleep)+" to "+clockFromHM(n.woke)+" ("+n.dur+" min)", [undo]);
+    else line("Nap started "+clockFromHM(n.asleep), [
+      ["−5", ()=>{ n.asleep = hmAdd(n.asleep,-5); }, "Nap started 5 minutes earlier"],
+      ["−10",()=>{ n.asleep = hmAdd(n.asleep,-10); }, "Nap started 10 minutes earlier"], undo]);
+  });
+  /* in the morning, last night's lights out is in the "Finish" summary */
+  if (dLo && dLo.lightsOut && !finish) line("Lights out "+clockFromHM(dLo.lightsOut), [
+    ["−5", ()=>{ dLo.lightsOut = hmAdd(dLo.lightsOut,-5); }, "Lights out 5 minutes earlier"],
+    ["−10",()=>{ dLo.lightsOut = hmAdd(dLo.lightsOut,-10); }, "Lights out 10 minutes earlier"],
+    ["Undo",()=>{ delete dLo.lightsOut; delete dLo.at.lightsOut; dropEmpty(loNight); }, "Undo lights out"]]);
+
+  if (!btns.length && !lines.length && !finish) return null;
+  const card = el("div",{class:"card tint rightnow"});
+  card.append(el("h2",null,"Right now"+(ini ? " for "+ini : "")+" · "+clockFromHM(t)));
+  if (finish){
+    card.append(el("div",null,"Recorded last night: "+liveSummary(dY)+"."),
+      el("button",{class:"btn-primary",style:"margin-top:8px",onclick:()=>{ editing="__new__"; newEntryDate=yday; renderDiary(); }},
+        "Finish last night"),
+      el("div",{class:"hint"},"Add when "+(reporter()==="teen" ? "you" : (ini||"your child"))+" fell asleep, any wakings, and wake-up time."));
+  }
+  btns.forEach(([label, fn], i)=>
+    card.append(el("button",{class: i === 0 && !finish ? "btn-primary" : "btn-secondary",style:"width:100%;margin-top:8px",onclick:fn}, label)));
+  lines.forEach(r=> card.append(r));
+  if (openNap) card.append(el("div",{class:"hint"},"Tap “Nap ended” when "+(reporter()==="teen" ? "you wake" : (ini||"your child")+" wakes")+"."));
+  return card;
+}
+
 function backupDue(){
   const n = sortedEntries().length;
   if (n < 3) return false;
@@ -1316,6 +1461,10 @@ function renderDiary(){
       el("div",null, el("button",{class:"btn-secondary",onclick:()=>switchTab("share")},"Back up now"))
     ));
   }
+
+  /* "Right now": record bedtime and naps as they happen. It goes first once
+     Setup is folded; on a brand-new diary Setup comes first. */
+  const rn = rightNowCard();
 
   /* child / setup card */
   const ids = Object.keys(state.children);
@@ -1385,7 +1534,20 @@ function renderDiary(){
       }
     }},"Remove this child…"));
   }
-  v.append(setup);
+  /* Setup is filled in once. After the first night (or "Done"), it folds to
+     one line so the daily buttons sit at the top of the screen. */
+  const canFold = !!(sortedEntries().length || setupDoneFor.has(state.activeChild));
+  if (canFold && !setupOpen){
+    if (rn) v.append(rn);
+    v.append(setupLine(ids));
+  } else {
+    if (canFold || cur().settings.initials)
+      setup.append(el("button",{class:"btn-secondary",style:"margin-top:12px",onclick:()=>{
+        setupOpen = false; setupDoneFor.add(state.activeChild); renderDiary();
+      }}, canFold ? "Done" : "Done — start the diary"));
+    v.append(setup);
+    if (rn) v.append(rn);
+  }
 
   /* active clinician plan (if any) */
   if (cur().plan) v.append(planCard());
@@ -1449,6 +1611,27 @@ function entryForm(existing, presetDate){
   };
   e.adherence = e.adherence || {};
   const teenBand = isTeenBand();
+  /* times recorded with "Right now" win over the previous night's; e.live
+     marks them so the report can count bedtimes recorded at the time */
+  const liveDate = e.date;
+  const live = existing ? null : liveDraft(liveDate, false);
+  const liveBits = [];
+  if (live && live.lightsOut){
+    e.lightsOut = live.lightsOut;
+    e.live = { lightsOut: (live.at && live.at.lightsOut) || true };
+    if (teenBand && !e.intoBed) e.intoBed = live.lightsOut;
+    /* the carried-over "fell asleep" can't come before tonight's lights out */
+    const prevOn = prev && prev.onset;
+    if (!prevOn || mfn(prevOn) < mfn(live.lightsOut)) e.onset = live.lightsOut;
+    liveBits.push("lights out "+clockFromHM(live.lightsOut));
+  }
+  const liveNaps = live ? (live.naps||[]).filter(n=> n.asleep) : [];
+  if (liveNaps.length){
+    e.naps = liveNaps.map(n=> ({ asleep:n.asleep, dur:n.dur||"", woke:n.woke||"" }));
+    e.live = Object.assign(e.live||{}, { naps: liveNaps.length });
+    liveBits.push(liveNaps.length+" nap"+(liveNaps.length>1?"s":""));
+  }
+  const liveOpenNap = liveNaps.find(n=> !n.woke);
   const inputs = {};
   const touched = new Set(existing ? ['intoBed','lightsOut','onset','wake','outOfBed'].filter(k=>e[k]) : []);
   const card = el("div",{class:"card"});
@@ -1505,7 +1688,10 @@ function entryForm(existing, presetDate){
     el("label",null,"Date (the evening the night began)"),
     el("input",{type:"date", value:e.date, oninput:ev=>{ e.date=ev.target.value; $("#fDateLabel").textContent = e.date ? fmtDate(e.date) : ""; drawPlanStrip(); if (e.date) refresh(); }}));
   /* DOM append() coerces null to the string "null" — only add the hint when it exists */
-  if (prev) card.append(el("div",{class:"hint"},"Times start from your last entry ("+fmtDate(prev.date)+") — adjust what changed."));
+  if (liveBits.length)
+    card.append(el("div",{class:"hint"},"Filled in from what you recorded at the time: "+liveBits.join(", ")+"."
+      + (prev ? " Other times start from your last entry ("+fmtDate(prev.date)+")." : "")));
+  else if (prev) card.append(el("div",{class:"hint"},"Times start from your last entry ("+fmtDate(prev.date)+") — adjust what changed."));
 
   /* clinician plan strip: that night's computed targets + checklist */
   const plan = cur().plan;
@@ -1656,7 +1842,8 @@ function entryForm(existing, presetDate){
      entry made before this question existed is not re-asked on edit. */
   const habit = napHabit(e.date);
   const napAsk = existing ? !!existing.napAsked : habit.ask;
-  const usualLeft = habit.usual.slice();
+  /* naps recorded at the time already answer the nap question */
+  const usualLeft = liveNaps.length ? [] : habit.usual.slice();
   const napChips = el("div",{class:"chips"});
   function redrawNaps(){
     napBox.innerHTML="";
@@ -1680,6 +1867,7 @@ function entryForm(existing, presetDate){
   redrawNaps();
   card.append(
     el("label",{style:"margin-top:14px"},"Naps that day (before this bedtime)"),
+    ...(liveOpenNap ? [el("div",{class:"hint"},"The nap that started at "+clockFromHM(liveOpenNap.asleep)+" has no end time. Add how long it lasted.")] : []),
     napBox, napChips,
     el("button",{class:"btn-ghost",onclick:()=>{ e.naps.push({asleep:"",dur:"",woke:""}); delete e.noNap; redrawNaps(); }},
       napAsk && habit.usual.length ? "+ Add a different nap" : "+ Add a nap")
@@ -1741,7 +1929,12 @@ function entryForm(existing, presetDate){
        many nights were logged the next day */
     const nowIso = new Date().toISOString();
     if (existing) e.editedAt = nowIso; else e.loggedAt = nowIso;
+    /* a recorded lights out the parent then changed no longer counts as
+       recorded at the time */
+    if (e.live && (!live || e.lightsOut !== live.lightsOut)) delete e.live.lightsOut;
+    if (e.live && !Object.keys(e.live).length) delete e.live;
     cur().entries[e.date] = e;
+    if (live) delete liveDrafts()[liveDate];   /* the draft is now this night */
     syncMarkDirty(e.date);
     saveState(); syncFlush(); editing=null; renderDiary(); $("#hdrSub").textContent=headerSub();
     toast("Night saved");

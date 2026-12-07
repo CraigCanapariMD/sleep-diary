@@ -64,6 +64,8 @@ version on their next online open.
 >    phone and lets it work without internet.
 > 3. Each morning, tap **Add last night** (about 1 minute — it starts from
 >    the previous night's times, so you only change what's different).
+>    If you like, tap **Lights out now** at bedtime and **Nap started** /
+>    **Nap ended** during the day; those times are filled in for you.
 > 4. At your next visit — or when we ask — open the **Share** tab and either
 >    **Copy summary** and paste it into a MyChart message, or
 >    **Print / save PDF** and attach the report.
@@ -78,7 +80,9 @@ Generate the QR code from your Pages URL with any QR generator.
 
 - **Diary**: one entry per night — lights out, sleep onset, final wake, out of
   bed, awakenings (time, duration, whether a parent helped), naps, and notes.
-  New entries prefill from the previous night. Missed nights are surfaced as
+  New entries prefill from the previous night. A **Right now** card records
+  lights out and naps as they happen (kept as a draft until the morning
+  entry, which starts from those times). Missed nights are surfaced as
   one-tap catch-up chips. Replacing an already-recorded night asks first.
   A one-row preview of the night redraws as the times change, with gentle
   "worth a look" notes (never blocking) when something looks off for the
