@@ -256,7 +256,10 @@ Still ahead:
   this repo (see [NATIVE.md](NATIVE.md)) — enables reliable daily reminder
   notifications.
 - **Clinic pilot** — QR handout, feedback from real families, then iterate.
-- **Enable Google Drive backup** — register a free Google Cloud OAuth client
+- **Other languages, Spanish first**, an **accessibility audit**, and an
+  idea for a **parent "Today" dashboard**: see
+  [docs/ROADMAP.md](docs/ROADMAP.md), Phase 4.
+- **Enable Google Drive backup** (on hold until IT weighs in) — register a free Google Cloud OAuth client
   ID (consent screen + `https://craigcanaparimd.github.io` as authorized
   origin) and paste it into `GOOGLE_CLIENT_ID` in `index.html`. The code has
   shipped for a while; only the registration is missing. Backups go to the
