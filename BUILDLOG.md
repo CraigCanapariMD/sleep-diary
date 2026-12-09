@@ -667,12 +667,22 @@ From Craig's own use:
   The "mark all older nights" button is gone.
 - **Fixing a nap.** Craig tapped "Nap started" at 11:05, came back later,
   tapped "Nap ended", and got a 5-hour nap. The only fix was Undo, which
-  deleted the whole nap. Now:
-  - "Nap ended" asks first when a nap would be over 3 hours; Cancel opens
-    the wake-time box instead.
-  - Every recorded nap has Change (type the start and end), Undo end (the
-    nap is running again) and Remove (asks first).
-  - Lights out gets Change too.
+  deleted the whole nap. A first version added a pop-up and four small
+  buttons; Craig found that too complicated. Now:
+  - "Nap ended" just records the time. A nap over 3 hours gets a note:
+    "That's a long nap. If it ended earlier, tap Fix."
+  - Each recorded line (nap or lights out) has one **Fix** button. It opens
+    the times to retype, with Save, Cancel and Remove (asks first).
+    Clearing a nap's wake time makes it a running nap again.
+- **Simpler Diary screen.** At most one nudge at a time (none while
+  "Welcome back" shows; then install; then backup). "+ Add last night"
+  now sits above a clinician plan card.
+- **One word for gaps.** On screen, every gap says "Not recorded"; the
+  report still tells "don't remember" apart from "not filled in".
+- **Plain language (aimed at 8th grade).** Rewrote parent-facing text in
+  Setup, install, calendar, plan, form checks, Share, backup, research and
+  consultant cards into shorter sentences and everyday words. The
+  clinician-facing report text and citations are unchanged.
 CACHE_VERSION 2.8.0 → 2.8.1, demo and www rebuilt.
 
 ## Other tboughts
