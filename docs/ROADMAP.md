@@ -135,6 +135,14 @@ file the family saves themselves?
 4. The review path for adding it, per IT's answer on adding functionality.
 
 Reminders for the review ("how do families get reminded?"): see decision D2.
+*Built 2026-12-09 (v2.8.0):* the web app's Setup offers "Daily reminder, in
+your phone's calendar" (time 6:00–9:30, default about 30 min after the
+child's usual wake). Apple Calendar uses static files in `reminders/`;
+Google Calendar uses an add-event link with a daily repeat. No server, no
+notification permission, nothing about the child in the event. Still needs a
+test on a real iPhone (Home Screen mode) and a real Android phone. The phone
+app keeps its own on-device reminder. Web Push was considered and not used:
+it needs a server holding device identifiers.
 
 ## Phase 4 — After the pilot starts (let real use decide)
 

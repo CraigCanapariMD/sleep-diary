@@ -121,6 +121,15 @@ button{font-family:var(--brand-font-heading);font-size:15.5px;cursor:pointer;bor
 }
 .btn-secondary{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-text);font-weight:600}
 .btn-ghost{background:transparent;color:var(--color-link);font-weight:700;padding:8px 10px;min-height:44px}
+a.btn-link{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:44px;box-sizing:border-box;
+  border-radius:var(--brand-radius);padding:10px 14px;font-family:var(--brand-font-heading);font-size:15.5px}
+.cal-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.cal-btns>a{flex:1 1 200px}
+/* catch-up: one row per missed night, newest first */
+.miss-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.miss-row .go{flex:1;text-align:left;color:var(--color-link);font-weight:700}
+.miss-row .go .st{font-weight:400;color:var(--color-text-muted);font-size:14.5px}
+.miss-row .skip{flex:0 0 auto}
 .btn-danger{background:transparent;color:var(--color-warning);font-weight:600;min-height:44px}
 /* a touch toward the text colour: plain --color-warning on the page background is 4.48:1, just under AA */
 @supports (color:color-mix(in srgb,red,blue)){.btn-danger{color:color-mix(in srgb,var(--color-warning) 85%,var(--color-text))}}
@@ -472,7 +481,7 @@ const KV = {
 
 /* ---------- state (v2: multiple children) ---------- */
 let state = null;
-function blankChild(){ return { settings:{ initials:"", ageBand:"", reporter:"" }, entries:{}, plan:null, planHistory:[], research:{ participantCode:"" }, sync:null, live:{} }; }
+function blankChild(){ return { settings:{ initials:"", ageBand:"", reporter:"" }, entries:{}, plan:null, planHistory:[], research:{ participantCode:"" }, sync:null, live:{}, skipped:{} }; }
 function blankState(){
   return { version:2, activeChild:"c1", children:{ c1: blankChild() },
            meta:{ lastBackupAt:null, reminder:{ enabled:false, time:"07:00" } },
@@ -826,6 +835,14 @@ function napLine(s){
   return "Naps answered on "+s.naps.known+" of "+s.n+" days"
        + (s.naps.unknown ? "; nap and 24-hour averages use those days only." : ".");
 }
+/* "21 of 24 nights recorded; 2 marked don't remember, 1 not filled in." */
+function coverageLine(cv){
+  if (!cv || cv.days <= cv.recorded) return "";
+  const bits = [];
+  if (cv.skipped) bits.push(cv.skipped+" marked “don't remember”");
+  if (cv.blank) bits.push(cv.blank+" not filled in");
+  return cv.recorded+" of "+cv.days+" nights recorded"+(bits.length ? "; "+bits.join(", ") : "")+".";
+}
 function loggingLine(st){
   if (!st) return "";
   let t = st.nextDay+" of "+st.stamped+" night"+(st.stamped===1?"":"s")+" logged the next day"
@@ -974,6 +991,17 @@ function computeSummary(){
     })(),
     quality:{ n:rated.length, counts:[1,2,3,4,5].map(q=> rated.filter(r=> r.e.quality === q).length) },
     logging: loggingStats(rows.map(r=>r.e)),
+    coverage: (()=>{
+      /* the period runs to the last recorded or "don't remember" night, so
+         nights marked after the last recorded one still show as gaps */
+      const first = rows[0].e.date;
+      const marked = Object.keys(skipMap()).filter(d=> d >= first).sort();
+      let last = rows[rows.length-1].e.date;
+      if (marked.length && marked[marked.length-1] > last) last = marked[marked.length-1];
+      const days = daysFrom(first, last) + 1;
+      const skipped = marked.filter(d=> d <= last).length;
+      return { days, recorded: rows.length, skipped, blank: Math.max(0, days - rows.length - skipped) };
+    })(),
     rows
   };
   return s;
@@ -1346,6 +1374,64 @@ function planCard(){
   return c;
 }
 
+/* Nights the parent marked "I don't remember": {date: when it was marked}.
+   An honest gap, so the diary stops asking and the report can say how many
+   nights were recorded. Saving a night for that date clears the mark. */
+/* ---------- daily reminder in the family's own calendar (ROADMAP D2) ----------
+   A web app can't schedule its own notification on an iPhone, and Web Push
+   would need a server, so the reminder is a repeating event the parent adds
+   to their own calendar. Apple: a static file from reminders/ (built by
+   scripts/build.mjs; one per half hour, 6:00–9:30). Google: an "add event"
+   link with a daily repeat. The event text is generic: no child, no clinic. */
+const CAL_TIMES = ["06:00","06:30","07:00","07:30","08:00","08:30","09:00","09:30"];
+const CAL_TITLE = "Sleep diary (about a minute)";
+function calDefaultTime(){
+  /* about 30 minutes after the child's usual wake time (D2) */
+  if (state.meta.calTime && CAL_TIMES.includes(state.meta.calTime)) return state.meta.calTime;
+  const wk = sortedEntries().slice(-7).filter(e=> e.wake).map(e=> mfn(e.wake));
+  if (!wk.length) return "07:00";
+  const t = mean(wk) + 30 + 12*60;                    /* minutes after midnight */
+  const half = Math.round(t / 30) * 30;
+  const hm = String(Math.floor(half/60)%24).padStart(2,"0")+":"+String(half%60).padStart(2,"0");
+  return hm < CAL_TIMES[0] ? CAL_TIMES[0] : hm > CAL_TIMES[CAL_TIMES.length-1] ? CAL_TIMES[CAL_TIMES.length-1] : hm;
+}
+function calAppleHref(hm){ return "reminders/sleep-diary-"+hm.replace(":","")+".ics"; }
+function calGoogleHref(hm){
+  const d = addDays(isoToday(), 1).replace(/-/g,"");
+  const t = hm.replace(":","")+"00", end = hmAdd(hm, 5).replace(":","")+"00";
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE"
+    + "&text="+encodeURIComponent(CAL_TITLE)
+    + "&details="+encodeURIComponent("Open the sleep diary and tap “Add last night”. "+location.origin+location.pathname)
+    + "&dates="+d+"T"+t+"/"+d+"T"+end
+    + "&recur="+encodeURIComponent("RRULE:FREQ=DAILY");
+}
+function calendarReminder(){
+  const box = el("div",{id:"calReminder"});
+  const time = calDefaultTime();
+  /* same tab on purpose: iOS shows its "Add to Calendar" sheet over the
+     diary; opened in a new tab (target=_blank) it showed only a blank page
+     (iPhone simulator, iOS 26.5) */
+  const apple = el("a",{class:"btn-link btn-secondary",href:calAppleHref(time),
+    onclick:()=>{ state.meta.calAddedAt = new Date().toISOString(); saveState(); }},"Add to Apple Calendar (iPhone)");
+  const google = el("a",{class:"btn-link btn-secondary",href:calGoogleHref(time),target:"_blank",rel:"noopener",
+    onclick:()=>{ state.meta.calAddedAt = new Date().toISOString(); saveState(); }},"Add to Google Calendar");
+  const sel = el("select",{onchange:ev=>{
+      state.meta.calTime = ev.target.value; saveState();
+      apple.href = calAppleHref(ev.target.value); google.href = calGoogleHref(ev.target.value);
+    }},
+    CAL_TIMES.map(t=> el("option",{value:t, ...(t===time?{selected:""}:{})}, clockFromHM(t))));
+  box.append(
+    el("label",null,"Daily reminder, in your phone's calendar"),
+    sel,
+    el("div",{class:"cal-btns"}, apple, google),
+    el("div",{class:"hint"},
+      "Adds a repeating morning event to your own calendar, so your phone reminds you to fill in last night. "
+      + "The event says only “"+CAL_TITLE+"”: nothing about your child. To stop it, delete the event in your calendar."
+      + (state.meta.calAddedAt ? " You added a reminder on "+fmtDate(localIso(new Date(state.meta.calAddedAt)))+"." : "")));
+  return box;
+}
+const openSkipRuns = new Set();   /* folded runs of "don't remember" nights the parent opened */
+function skipMap(c){ c = c || cur(); if (!c.skipped) c.skipped = {}; return c.skipped; }
 function missingNights(){
   const entries = sortedEntries();
   if (!entries.length) return [];
@@ -1353,8 +1439,9 @@ function missingNights(){
   const out = [];
   let d = entries[0].date;
   const end = yesterday > entries[entries.length-1].date ? yesterday : entries[entries.length-1].date;
+  const skipped = skipMap();
   while (d <= end){
-    if (!cur().entries[d]) out.push(d);
+    if (!cur().entries[d] && !skipped[d]) out.push(d);
     d = addDays(d, 1);
   }
   return out;
@@ -1501,6 +1588,14 @@ function renderDiary(){
   /* consultant sharing invitation (#connect= link) — the family decides */
   if (pendingConnect) v.append(connectOfferCard());
 
+  /* back after a gap (last night and at least one more recent night have no
+     entry): the catch-up list goes first (above the install and backup nudges), newest night first */
+  const missing = missingNights();
+  const yesterday = addDays(isoToday(), -1);
+  const welcome = !setupOpen && missing.includes(yesterday)
+    && missing.filter(d=> d >= addDays(isoToday(), -14)).length >= 2;
+  if (welcome) v.append(missedCard(missing, true));
+
   /* install prompt (browser only; hidden once installed or dismissed) */
   const inst = installBanner();
   if (inst) v.append(inst);
@@ -1565,6 +1660,7 @@ function renderDiary(){
     el("select",{onchange:e=>{ cur().settings.reporter = e.target.value; saveState(); }},
       el("option",{value:"parent", ...(reporter()==="parent"?{selected:""}:{})},"A parent or caregiver"),
       el("option",{value:"teen", ...(reporter()==="teen"?{selected:""}:{})},"The teen (their own sleep)")),
+    IS_NATIVE ? "" : calendarReminder(),
     el("div",{class:"hint"},
       "Everything you enter is saved only on this phone, in this browser or app — it is never uploaded anywhere. That also means the diary won't appear if you open the link on another device or in a different browser: keep using the same one, and use the Share tab's backup to move or protect your data.")
   );
@@ -1621,30 +1717,49 @@ function renderDiary(){
 
   v.append(el("button",{class:"btn-primary",onclick:()=>{ editing="__new__"; renderDiary(); }},"+ Add last night"));
 
-  /* missed nights */
-  const missing = missingNights();
-  if (missing.length){
-    const mc = el("div",{class:"card",style:"margin-top:12px"});
-    mc.append(el("h2",null,"Missing nights"));
-    mc.append(el("div",{class:"hint",style:"margin:0"},
-      missing.length + (missing.length===1?" night has":" nights have") +
-      " no entry. Tap to fill in while you still remember — gaps also break the regularity index."));
-    const chips = el("div",{class:"chips"});
-    missing.slice(-7).forEach(d=>{
-      chips.append(el("button",{onclick:()=>{ editing="__new__"; newEntryDate=d; renderDiary(); }},"+ "+fmtDate(d)));
-    });
-    if (missing.length > 7) chips.append(el("span",{class:"hint"},"…and "+(missing.length-7)+" more"));
-    mc.append(chips);
-    v.append(mc);
-  }
+  /* missed nights (when it isn't a "welcome back", which sits at the top) */
+  if (missing.length && !welcome) v.append(missedCard(missing, false));
 
   const list = el("div",{class:"card",style:"margin-top:12px"});
   list.append(el("h2",null,"Recorded nights"));
   const entries = sortedEntries().slice().reverse();
-  if (!entries.length){
+  /* nights marked "don't remember" sit in date order among the recorded
+     ones; tapping one fills it in after all */
+  const skippedDates = Object.keys(skipMap()).sort().reverse();
+  if (!entries.length && !skippedDates.length){
     list.append(el("div",{class:"empty"},"No nights yet. Each morning, tap “Add last night” — it takes about a minute."));
   } else {
-    entries.forEach(e=>{
+    /* three or more "don't remember" nights in a row fold into one line */
+    const runs = [];
+    skippedDates.slice().sort().forEach(d=>{
+      const r = runs[runs.length-1];
+      if (r && addDays(r.to, 1) === d){ r.to = d; r.n++; } else runs.push({from:d, to:d, n:1});
+    });
+    const rowsOut = entries.map(e=>({date:e.date, e}));
+    runs.forEach(r=>{
+      if (r.n >= 3 && !openSkipRuns.has(r.from)) rowsOut.push({date:r.to, run:r});
+      else { if (r.n >= 3) rowsOut.push({date:r.to, run:r, open:true});
+             for (let d = r.from; d <= r.to; d = addDays(d, 1)) rowsOut.push({date:d}); }
+    });
+    rowsOut.sort((a,b)=> a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.run ? -1 : 1));
+    rowsOut.forEach(({date, e, run, open})=>{
+      if (run){
+        const label = run.n+" nights marked “don't remember”";
+        const span = fmtDate(run.from)+" – "+fmtDate(run.to);
+        list.append(el("button",{type:"button",class:"entry-row","aria-expanded":open?"true":"false",
+          onclick:()=>{ open ? openSkipRuns.delete(run.from) : openSkipRuns.add(run.from); renderDiary(); }},
+          el("span",null, el("span",{class:"d"},label), el("span",{class:"meta"},span+(open?" · tap to fold":" · tap to see them"))),
+          el("span",{class:"chev","aria-hidden":"true"}, open ? "⌃" : "⌄")));
+        return;
+      }
+      if (!e){
+        const meta = "Marked “don't remember” · tap to fill in";
+        list.append(el("button",{type:"button",class:"entry-row","aria-label":"Night of "+fmtDate(date)+". "+meta+".",
+          onclick:()=>{ editing="__new__"; newEntryDate=date; renderDiary(); }},
+          el("span",null, el("span",{class:"d"},"Night of "+fmtDate(date)), el("span",{class:"meta"},meta)),
+          el("span",{class:"chev","aria-hidden":"true"},"›")));
+        return;
+      }
       const c = computeNight(e);
       const meta = c.valid
         ? clockFromHM(e.lightsOut)+" → "+clockFromHM(e.outOfBed)+" · slept "+dur(c.tst)
@@ -1658,6 +1773,50 @@ function renderDiary(){
     });
   }
   v.append(list);
+}
+
+/* Catch-up card. Newest night first: last night is the easiest to remember.
+   Each night can be filled in or marked "Don't remember", which ends the
+   asking and shows in the report as an honest gap. Only the last 7 are
+   listed; older ones can be marked all at once. */
+function missedCard(missing, welcome){
+  const recent = missing.slice().reverse();
+  const shown = recent.slice(0, 7), older = recent.slice(7);
+  const n = missing.length;
+  const mc = el("div",{class:"card"+(welcome?" tint":""),style:welcome?"":"margin-top:12px"});
+  mc.append(el("h2",null, welcome ? "Welcome back" : "Missing nights"));
+  mc.append(el("div",{class:"hint",style:"margin:0"},
+    n+(n===1?" night has":" nights have")+" no entry. "
+    + (welcome ? "Start with last night: it's the easiest to remember. " : "Start with the most recent. ")
+    + "If you can't recall a night, tap “Don't remember”. A gap is better than a guess."));
+  const drafts = liveDrafts();
+  shown.forEach(d=>{
+    const started = drafts[d] && !liveEmpty(drafts[d]);
+    mc.append(el("div",{class:"miss-row"},
+      el("button",{class:"btn-secondary go",onclick:()=>{ editing="__new__"; newEntryDate=d; renderDiary(); }},
+        "+ "+(d === addDays(isoToday(), -1) ? "Last night ("+fmtDate(d)+")" : fmtDate(d)),
+        started ? el("span",{class:"st"}," · times recorded") : ""),
+      el("button",{class:"btn-ghost skip","aria-label":"Don't remember the night of "+fmtDate(d),onclick:()=>{
+        skipMap()[d] = new Date().toISOString(); saveState(); renderDiary(); toast("Marked “don't remember”");
+      }},"Don't remember")));
+  });
+  if (older.length){
+    mc.append(el("button",{class:"btn-ghost",style:"margin-top:8px;padding-left:0;text-align:left",onclick:()=>{
+      if (!confirm("Mark the "+older.length+" older night"+(older.length===1?"":"s")+" (before "+fmtDate(shown[shown.length-1])+") as “don't remember”?\n\n"
+          +"You can still fill any of them in later from Recorded nights.")) return;
+      const now = new Date().toISOString();
+      older.forEach(d=>{ skipMap()[d] = now; });
+      saveState(); renderDiary(); toast("Older nights marked");
+    }}, older.length+" older night"+(older.length===1?"":"s")+": mark "+(older.length===1?"it":"all")+" “don't remember”"));
+  }
+  const reminderSet = IS_NATIVE ? state.meta.reminder.enabled : !!state.meta.calAddedAt;
+  if (welcome && !reminderSet)
+    mc.append(el("button",{class:"btn-ghost",style:"margin-top:4px;padding-left:0;text-align:left",onclick:()=>{
+      setupOpen = true; renderDiary();
+      const r = $(IS_NATIVE ? "#view-diary input[type=time]" : "#calReminder");
+      if (r) r.scrollIntoView({block:"center"});
+    }},"Set a daily reminder so it's easier to remember"));
+  return mc;
 }
 
 /* ---------- entry form ---------- */
@@ -2009,6 +2168,7 @@ function entryForm(existing, presetDate){
     if (e.live && (!live || e.lightsOut !== live.lightsOut)) delete e.live.lightsOut;
     if (e.live && !Object.keys(e.live).length) delete e.live;
     cur().entries[e.date] = e;
+    delete skipMap()[e.date];   /* remembered after all */
     if (live) delete liveDrafts()[liveDate];   /* the draft is now this night */
     syncMarkDirty(e.date);
     saveState(); syncFlush(); editing=null; renderDiary(); $("#hdrSub").textContent=headerSub();
@@ -2345,6 +2505,8 @@ function renderSummary(){
     card.append(el("div",{class:"hint",style:"margin-top:4px"}, el("b",null,"Falling asleep: "), onsetLine(s)));
   if (s.naps.asked)
     card.append(el("div",{class:"hint",style:"margin-top:4px"}, el("b",null,"Naps: "), napLine(s)));
+  if (coverageLine(s.coverage))
+    card.append(el("div",{class:"hint",style:"margin-top:4px"}, el("b",null,"Nights: "), coverageLine(s.coverage)));
   if (s.logging)
     card.append(el("div",{class:"hint",style:"margin-top:4px"}, el("b",null,"Logging: "), loggingLine(s.logging)));
   v.append(card);
@@ -2421,6 +2583,7 @@ function buildTextReport(){
   const L = [];
   L.push("PEDIATRIC SLEEP DIARY — SUMMARY");
   L.push("Child: "+who+"   Nights: "+s.n+"   "+fmtDate(s.first)+" to "+fmtDate(s.last));
+  if (coverageLine(s.coverage)) L.push("  "+coverageLine(s.coverage));
   L.push("");
   L.push("AVERAGES (± SD where shown)");
   L.push("  Lights out:        "+clock(s.lightsOut.m)+(isNaN(s.lightsOut.sd)?"":"  (SD "+Math.round(s.lightsOut.sd)+" min)"));
@@ -2601,9 +2764,9 @@ function buildPrintReport(){
       el("td",null,sri==null?"—":sri.toFixed(0))
     ));
   box.append(el("h2",null,"Averages"), stats);
-  if (s.logging || s.naps.asked)
+  if (s.logging || s.naps.asked || coverageLine(s.coverage))
     box.append(el("div",{style:"margin-top:6px"}, el("b",null,"Data quality: "),
-      [s.logging ? loggingLine(s.logging) : "", napLine(s)].filter(Boolean).join(" ")));
+      [coverageLine(s.coverage), s.logging ? loggingLine(s.logging) : "", napLine(s)].filter(Boolean).join(" ")));
   if (onsetLine(s))
     box.append(el("div",{style:"margin-top:2px"}, el("b",null,"Falling asleep: "), onsetLine(s)));
   if (s.quality.n)
@@ -2867,7 +3030,7 @@ function backupConflicts(obj){
 /* A child slot nobody has used yet: what a new phone starts with. */
 function isPlaceholderChild(c){
   return !Object.keys(c.entries||{}).length && !(c.settings && c.settings.initials) && !c.plan
-         && !Object.keys(c.live||{}).length;
+         && !Object.keys(c.live||{}).length && !Object.keys(c.skipped||{}).length;
 }
 /* Restore from a parsed backup, asking first if it would replace nights that
    differ from what's on this phone. Used by the file and Drive restores. */
@@ -2934,6 +3097,11 @@ function applyBackup(obj, opts){
       if (src.research && src.research.participantCode && !(dst.research && dst.research.participantCode))
         dst.research = { participantCode: src.research.participantCode };
       mergeEntries(dst, src.entries);
+      /* nights marked "don't remember" travel too, unless the night is
+         recorded here (a recorded night always wins) */
+      Object.keys(src.skipped||{}).forEach(d=>{
+        if (!dst.entries[d] && !skipMap(dst)[d]) skipMap(dst)[d] = src.skipped[d];
+      });
     });
     const restored = Object.keys(obj.children).filter(id=> state.children[id] && !isPlaceholderChild(state.children[id]));
     if (restored.length){

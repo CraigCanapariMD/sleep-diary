@@ -623,6 +623,40 @@ Talking point: most of the fixes were invisible. Sighted mouse users see
 almost no change; screen-reader users go from stuck to able to log a night.
 
 
+### 2026-12-09 — Calendar reminder and catching up on missed nights (v2.8.0)
+Craig found two problems while using the app: it's easy to forget, and
+catching up after several missed days is stressful. Built from a planning
+note he worked out separately:
+- **Calendar reminder (D2).** Setup now offers a daily reminder in the
+  parent's own calendar. An iPhone web app can't schedule its own
+  notification, and Web Push needs a server, so the reminder is a repeating
+  calendar event. Apple: eight static .ics files in `reminders/` (6:00 to
+  9:30, every half hour), made by `npm run build`, because a calendar file
+  generated in JavaScript may fail silently in an iPhone Home Screen app.
+  Google: an add-event link with a daily repeat. The event says only "Sleep
+  diary (about a minute)".
+- **Welcome back.** After a gap that includes last night, a catch-up card
+  sits at the top, newest night first ("Start with last night"). Nights
+  with "Right now" times say "times recorded" (the form already picks
+  them up). It offers the reminder if none was added.
+- **Don't remember.** Each missed night can be marked "Don't remember";
+  older nights can be marked all at once. Marked nights stop being asked
+  about, appear in Recorded nights (three or more in a row fold into one
+  line), and can still be filled in. The report adds "21 of 64 nights
+  recorded; 37 marked don't remember, 6 not filled in". Marks travel in
+  backups; a recorded night always wins.
+- No "same as the night before" copy: it would invent regularity and
+  flatter the regularity index.
+iPhone simulator (iOS 26.5): the Apple button first opened a blank new
+tab, because the link had target=_blank. Opened in the same tab, iOS shows
+its own "Add to Calendar" sheet over the diary (daily repeat, alert at the
+event time), in Safari and in the Home Screen app, and a second tap finds
+the same event instead of adding another. Fixed before merge.
+Not done: a real iPhone, and the Google button on a real Android phone. Marks are not sent to a
+consultant through live sharing (only nights are).
+CACHE_VERSION 2.7.3 → 2.8.0, demo and www rebuilt.
+Talking point: a gap you admit is better data than a night you guess.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26
