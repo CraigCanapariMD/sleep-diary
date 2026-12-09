@@ -119,6 +119,13 @@ an inactive path? Dropping it gives the smallest review surface; it stays
 recoverable in git either way. To be asked at the IT meeting (2026-12-08):
 which do they prefer to review?
 
+**Google Drive backup — ask IT (2026-12-08).** The code is in and switched
+off (`GOOGLE_CLIENT_ID` empty). It would let a family back up to their own
+Google Drive with a scope that sees only the app's one file, and nothing
+passes through Yale. Turning it on adds the app's first outside network
+calls and a Google sign-in. Is that acceptable, or should backups stay as a
+file the family saves themselves?
+
 **Clinician side — the hard look (after the first release):**
 1. What clinicians need from the diary: plans and targets, a pre-visit
    summary, a dashboard across patients, or less than that.
@@ -136,8 +143,41 @@ Reminders for the review ("how do families get reminded?"): see decision D2.
 - **Teen screen time** (spec exists), built with the teen co-developers.
 - **Education packs** (spec exists).
 - **App Store / Play releases** (reliable notifications), **Drive backup**
-  (OAuth registration only).
+  (OAuth registration only; whether to offer it at all is a question for
+  IT, see Phase 3).
 - **Later protocol modules**: CBT for nightmares, CBT for narcolepsy.
+- **Other languages, Spanish first** (added 2026-12-07, Craig). Every
+  family-facing string (app, plan wording, handout, exports' headings)
+  moves into one translation table; a language choice in Setup, defaulting
+  to the phone's language. Translations by a qualified medical translator
+  and checked with Spanish-speaking families, not machine translation.
+  Clinician-facing reports stay in English. Pairs with the Spanish work in
+  the sleep-course study.
+- **Accessibility audit** (added 2026-12-07, Craig): screen reader
+  (VoiceOver, TalkBack), text enlarged to the phone's largest size, color
+  contrast in light and dark, keyboard and switch access, and the reading
+  level of every family-facing sentence. Worth doing before the pilot if
+  Yale asks for it in the review.
+- **Parent dashboard: a "Today" home screen** (added 2026-12-07, Craig;
+  idea only, not for now). Inspired by the home screen of a food-logging
+  app Craig uses: a date header with a week strip to move between days, one
+  main card with the headline number and a plain-language line, a trend
+  card for the past seven days, and small tiles below. For the diary that
+  could be: last night's total sleep as a ring against the age group's
+  recommended range ("10 h 40 min, a little under the 11–14 h range for
+  toddlers"), a seven-night trend of bedtime or 24-hour sleep with the
+  change, tiles for naps, wakings and bedtime consistency, and the Right
+  now buttons on the same screen. Open questions: how much feedback helps
+  parents without turning sleep into a score to chase or a source of worry,
+  and how it relates to the clinician-side hard look above.
+- **From the 2026-12-07 usability audit** (decide with Dr. Garay):
+  - *Diary periods.* The summary always spans every night ever recorded,
+    and a gap between diaries shows up as dozens of "missing" nights. A
+    "start a new diary for this visit" step, or a date range on the report.
+  - *A plainer parent summary.* The Summary tab uses clinician terms (WASO,
+    midsleep, latency, regularity index, ± SD) and says "below the
+    recommended range" with no next step. Parents may need their own view,
+    with the clinician report kept as is.
 
 ## Research track (separate from the clinic build)
 
