@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-d/h3VwX7eEmtO8Dv4GlixaxgJRje4NExCGio8nlUMBQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-E531wxuzpD/SaQ5v8/I2sNX71cbQk2Bc+RjfkrfJ8Kg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -616,6 +616,7 @@ function hmAdd(t, mins){                                                        
 function hmElapsed(a, b){ return ((hm(b) - hm(a)) + 1440) % 1440; }             // clock minutes from a to b
 function mfn(t){ return ((hm(t) - 720) + 1440) % 1440; }                          // minutes from noon
 function clock(mfnVal){                                                            // mfn -> "h:mm AM/PM"
+  if (isNaN(mfnVal)) return "—";
   let m = ((Math.round(mfnVal) % 1440)+1440)%1440;
   let mm = (m + 720) % 1440;
   let h = Math.floor(mm/60), min = mm%60;
@@ -635,8 +636,11 @@ function dur(mins){
 /* Nap length in minutes. Naps entered before the duration field existed only
    carry asleep/woke, so fall back to the elapsed clock time between them. */
 function napDur(n){
+  /* the two times win: a stored length can disagree (old or imported data),
+     and the chart, the averages and every screen must show one number */
+  const len = napLen(n);
+  if (len) return String(len);
   if (n.dur !== undefined && n.dur !== "" && n.dur !== null) return String(n.dur);
-  if (n.asleep && n.woke) return String(hmElapsed(n.asleep, n.woke));
   return "";
 }
 /* "inBed/asleep-woke/outOfBed" for the exports; the in-bed pair only exists on
@@ -722,12 +726,28 @@ function onsetLine(s){
    the PREVIOUS day's row, and a nap that runs through noon is split across
    the two rows. Returns [{prev, a, b}] in minutes-from-noon of the row;
    prev:true = the row of the day before. A nap with no positive length, or
-   longer than 12 h (end typed before start), has no pieces. */
+   12 h or longer (end typed before start), has no pieces. The form, Right
+   now and the calculations all use this one rule. */
 function napLen(n){
   if (!(n.asleep && n.woke)) return 0;
   const len = hmElapsed(n.asleep, n.woke);
-  return (len > 0 && len <= 720) ? len : 0;
+  return (len > 0 && len < 720) ? len : 0;
 }
+/* total minutes covered by [start, end] intervals, overlaps counted once */
+function unionLen(iv){
+  let total = 0, a = -Infinity, b = -Infinity;
+  iv.filter(([x,y])=> y > x).sort((p,q)=> p[0]-q[0]).forEach(([x,y])=>{
+    if (x > b){ total += b - a > 0 ? b - a : 0; a = x; b = y; }
+    else if (y > b) b = y;
+  });
+  return total + (b - a > 0 ? b - a : 0);
+}
+/* Limits for reading the four main times in order, each forward from the
+   one before (so a teen who goes to bed at 3 AM and gets up at 1 PM works):
+   more than 12 h from lights out to falling asleep means it was typed
+   before lights out; a sleep period over 18 h, or getting up more than 12 h
+   after waking, is almost always an AM/PM slip. */
+const MAX_SOL = 720, MAX_SPT = 1080, MAX_RISE = 720;
 function napPieces(n){
   const len = napLen(n), out = [];
   if (!len) return out;
@@ -736,39 +756,60 @@ function napPieces(n){
   if (q > 0) out.push({ prev:false, a:Math.max(p, 0), b:q });
   return out;
 }
+/* where a clock time falls on this night, in minutes from noon on the
+   night's own day: counted forward from lights out, so it can pass 1440
+   (the next noon) for a late sleeper */
+function nightPos(c, t){ return c.lo + hmElapsed(c.loHM, t); }
 function computeNight(e){
   const out = { valid:false, warnings:[] };
   if (!(e.lightsOut && e.onset && e.wake && e.outOfBed)) return out;
-  const lo = mfn(e.lightsOut), on = mfn(e.onset), wk = mfn(e.wake), ob = mfn(e.outOfBed);
-  if (on < lo) out.warnings.push("Sleep onset is before lights out.");
-  if (wk <= on) out.warnings.push("Morning wake time is not after sleep onset.");
-  if (ob < wk) out.warnings.push("Out of bed is before final wake time.");
-  /* Clip each awakening to the sleep window [onset, wake] so TST agrees
-     with the chart and raster (an awakening logged outside the window —
-     usually a typo — no longer subtracts from sleep). Untimed awakenings
-     (old data) still count in full. */
-  const waso = (e.awakenings||[]).reduce((s,a)=>{
-    const d = Number(a.dur)||0;
-    if (!a.time) return s + d;
-    const t = mfn(a.time);
-    return s + Math.max(0, Math.min(t + d, wk) - Math.max(t, on));
-  }, 0);
-  const nAw = (e.awakenings||[]).length;
-  const nHelp = (e.awakenings||[]).filter(a=> a.help && a.help!=="none").length;
+  /* each time forward from the one before; lo stays the noon-based position
+     the chart and the averages have always used */
+  let sol = hmElapsed(e.lightsOut, e.onset);
+  if (sol > MAX_SOL){ sol -= 1440; out.warnings.push("Sleep onset is before lights out."); }
+  let spt = hmElapsed(e.onset, e.wake);                 // sleep period time
+  if (spt === 0 || spt > MAX_SPT){
+    out.warnings.push(spt === 0 ? "Morning wake time is not after sleep onset."
+                                : "That is more than 18 hours from falling asleep to waking up.");
+    if (spt > MAX_SPT) spt -= 1440;
+  }
+  let rise = hmElapsed(e.wake, e.outOfBed);
+  if (rise > MAX_RISE){ rise -= 1440; out.warnings.push("Out of bed is before final wake time."); }
+  const lo = mfn(e.lightsOut), on = lo + sol, wk = on + spt, ob = wk + rise;
+  /* "timesOk": the four times fit together. A night where they don't stays
+     saved, shown and editable, but is left out of the averages. */
+  out.timesOk = !out.warnings.length;
+  const place = Object.assign(out, { lo, loHM:e.lightsOut });
+  /* Wakings: each clipped to the sleep window [onset, wake] (one logged
+     outside it, usually a typo, takes no sleep away), and overlapping
+     wakings counted once. Untimed wakings (old data) count in full. A
+     negative length counts as zero. */
+  const aws = e.awakenings||[];
+  const inWin = [], untimed = [];
+  aws.forEach(a=>{
+    const d = Math.max(0, Number(a.dur)||0);
+    if (!a.time){ untimed.push(a); return; }
+    const t = nightPos(place, a.time);
+    const x = Math.max(t, on), y = Math.min(t + d, wk);
+    if (y > x || (t >= on && t < wk)) inWin.push({ a, x, y });
+  });
+  const waso = Math.min(Math.max(0, spt),
+    unionLen(inWin.map(w=> [w.x, w.y])) + untimed.reduce((s,a)=> s + Math.max(0, Number(a.dur)||0), 0));
+  /* a waking outside the sleep window isn't counted, here or in the totals */
+  const counted = inWin.map(w=> w.a).concat(untimed);
+  const nAw = counted.length;
+  const nHelp = counted.filter(a=> a.help && a.help!=="none").length;
   const tib = ob - lo;
-  const sol = on - lo;
-  const spt = wk - on;                      // sleep period time
   const tst = Math.max(0, spt - waso);      // night total sleep time
   const se  = tib > 0 ? (tst / tib) * 100 : NaN;
   const mid = on + spt/2;                   // midsleep, mfn
-  // naps
-  let napSleep = 0, napInBed = 0, nNaps = 0;
+  // naps: clock length, so a nap through noon counts whole; overlapping naps once
+  let napInBed = 0, nNaps = 0;
+  const napIv = [];
   (e.naps||[]).forEach(n=>{
     if (n.asleep && n.woke){
-      /* clock length, so a morning nap that runs past noon counts whole
-         (it used to need splitting at noon by hand) */
       const len = napLen(n);
-      if (len){ napSleep += len; nNaps++; }
+      if (len){ const a = hm(n.asleep); napIv.push([a, a + len]); nNaps++; }
       else out.warnings.push("A nap ends at or before it starts.");
     }
     if (n.inBed && n.out){
@@ -776,6 +817,11 @@ function computeNight(e){
       if (o > i) napInBed += (o - i);
     }
   });
+  const napSleep = unionLen(napIv);
+  /* for the form's notes: entries that overlap (counted once above) */
+  const awIv = inWin.map(w=> [w.x, w.y]);
+  out.awOverlap = awIv.reduce((t,[x,y])=> t + Math.max(0, y - x), 0) > unionLen(awIv);
+  out.napOverlap = napIv.reduce((t,[x,y])=> t + (y - x), 0) > napSleep;
   Object.assign(out,{ valid:true, lo,on,wk,ob, tib,sol,spt,tst,se,waso,nAw,nHelp,mid,
                       napSleep, napInBed, nNaps, tst24: tst + napSleep });
   return out;
@@ -865,8 +911,10 @@ function plausibilityNotes(e){
       notes.push("It took "+dur(c.sol)+" to fall asleep. Check lights out and fell asleep (AM/PM).");
     if (pieces.some(x=> !x.prev && x.b > c.lo && x.a < c.ob))
       notes.push("A nap is during the night's time in bed. Check the nap time (AM/PM).");
-    if ((e.awakenings||[]).some(a=> a.time && (mfn(a.time) < c.on || mfn(a.time) >= c.wk)))
+    if ((e.awakenings||[]).some(a=> a.time && (nightPos(c, a.time) < c.on || nightPos(c, a.time) >= c.wk)))
       notes.push("A waking is before they fell asleep or after they woke up for the day, so it isn't counted. Check its time.");
+    if (c.awOverlap) notes.push("Two wakings overlap. The overlap is counted once. Check their times.");
+    if (c.napOverlap) notes.push("Two naps overlap. The overlap is counted once. Check their times.");
     const b = bedMetrics(e, c);
     if (b && b.late)
       notes.push("“Got into bed” is after lights out. Check those two times.");
@@ -939,11 +987,16 @@ function computeSummary(){
   const rows = sortedEntries().map(e=>({e, c:computeNight(e)})).filter(r=>r.c.valid);
   if (!rows.length) return null;
   rows.forEach(r=>{ r.b = bedMetrics(r.e, r.c); });
-  const seBed = rows.filter(r=> r.b && !isNaN(r.b.seBed)).map(r=> r.b.seBed);
+  /* every recorded night is listed, but a night whose four times don't fit
+     together (onset before lights out, and so on) is left out of every
+     average, trend and weekly figure, and the report names it */
+  const ok = rows.filter(r=> r.c.timesOk);
+  const seBed = ok.filter(r=> r.b && !isNaN(r.b.seBed)).map(r=> r.b.seBed);
   const rated = rows.filter(r=> r.e.quality >= 1 && r.e.quality <= 5);
-  const g = k => rows.map(r=>r.c[k]);
+  const g = k => ok.map(r=>r.c[k]);
   const napKnown = rows.filter(r=> napStatus(r.e) !== "unknown");
   const gk = k => napKnown.map(r=>r.c[k]);
+  const gk24 = napKnown.filter(r=> r.c.timesOk).map(r=> r.c.tst24);
   const s = {
     n: rows.length,
     first: rows[0].e.date, last: rows[rows.length-1].e.date,
@@ -963,7 +1016,7 @@ function computeSummary(){
        and 24-hour averages (for older diaries napKnown is every row) */
     napSleep:{ m:mean(gk("napSleep")) },
     nNaps:{ m:mean(gk("nNaps")) },
-    tst24:{ m:mean(gk("tst24")) },
+    tst24:{ m:mean(gk24) },
     naps:{ asked: rows.filter(r=> r.e.napAsked).length, known: napKnown.length,
            unknown: rows.length - napKnown.length },
     /* Phase 1 additions — all optional, absent data leaves them empty */
@@ -989,9 +1042,18 @@ function computeSummary(){
       const skipped = marked.filter(d=> d <= last && !isAutoSkip(skipMap()[d])).length;
       return { days, recorded: rows.length, skipped, blank: Math.max(0, days - rows.length - skipped) };
     })(),
-    rows
+    rows, ok,
+    leftOut: rows.filter(r=> !r.c.timesOk).map(r=> r.e.date)
   };
   return s;
+}
+/* "1 night left out of the averages because its times don't fit together:
+   Mon, Dec 1. Edit that night to fix it." */
+function leftOutLine(s){
+  const d = s.leftOut || [];
+  if (!d.length) return "";
+  return d.length+" night"+(d.length===1?"":"s")+" left out of the averages because "+(d.length===1?"its":"their")
+    +" times don't fit together: "+d.map(fmtDate).join("; ")+". Edit "+(d.length===1?"that night":"those nights")+" to fix "+(d.length===1?"it":"them")+".";
 }
 
 /* ---------- sleep/wake raster + Sleep Regularity Index ----------
@@ -1002,7 +1064,7 @@ function computeSummary(){
 const EPOCH = 5, NEP = 1440/EPOCH;
 function rasterFor(e){
   const c = computeNight(e);
-  if (!c.valid) return null;
+  if (!c.valid || !c.timesOk) return null;
   const v = new Array(NEP).fill(0);
   const set = (a,b,val)=>{
     let i0 = Math.max(0, Math.floor(a/EPOCH)), i1 = Math.min(NEP, Math.ceil(b/EPOCH));
@@ -1010,7 +1072,7 @@ function rasterFor(e){
   };
   set(c.on, c.wk, 1);
   (e.awakenings||[]).forEach(a=>{
-    if (a.time && a.dur){ const t = mfn(a.time); set(t, t + Number(a.dur), 0); }
+    if (a.time && a.dur){ const t = nightPos(c, a.time); set(t, t + Number(a.dur), 0); }
   });
   /* naps are laid onto the rasters in computeSRI(): a morning nap belongs
      to the previous day's noon-to-noon vector */
@@ -2413,10 +2475,13 @@ function buildChartSVG(entries, opts){
       svg.append(S("rect",{class:"c-nap",x:x(p.a),y:y+3,width:x(p.b)-x(p.a),height:ROWH-6,rx:2}));
     });
     if (!c.valid) return;
-    let segs = [[c.on, c.wk]];
+    /* the row ends at the next noon: a late sleeper's sleep after that is cut
+       off at the edge (the numbers still count all of it) */
+    const edge = m => Math.min(1440, Math.max(0, m));
+    let segs = [[edge(c.on), edge(c.wk)]];
     (e.awakenings||[]).forEach(a=>{
       if (!(a.time && a.dur)) return;
-      const t = mfn(a.time), t2 = t + Number(a.dur);
+      const t = nightPos(c, a.time), t2 = t + Number(a.dur);
       segs = segs.flatMap(([s0,s1])=>{
         if (t2<=s0 || t>=s1) return [[s0,s1]];
         const out=[]; if (t>s0) out.push([s0,t]); if (t2<s1) out.push([t2,s1]); return out;
@@ -2435,7 +2500,8 @@ function buildChartSVG(entries, opts){
       g.append(S("line",{x1:ax+3,y1:tip+d,x2:ax,y2:tip}));
       return g;
     }
-    svg.append(arrow(c.lo,false), arrow(c.ob,true));
+    svg.append(arrow(c.lo,false));
+    if (c.ob <= 1440) svg.append(arrow(c.ob,true));
     /* teen diaries: in bed before lights out, as a bar along the row's base */
     const bm = bedMetrics(e, c);
     if (bm && !bm.late && bm.ib < c.lo)
@@ -2498,7 +2564,7 @@ function buildTimingSVG(s){
     const t = plan ? planTargets(plan, date) : null;
     days.push({ date, bed: t && t.bed!=null ? toMfn(t.bed) : null, wake: t && t.wake!=null ? toMfn(t.wake) : null });
   }
-  const pts = s.rows.map(r=>({ i: daysFrom(s.first, r.e.date), c: r.c }));
+  const pts = s.ok.map(r=>({ i: daysFrom(s.first, r.e.date), c: r.c }));
   const hourLabel = m => { const t = clock(m); return t.replace(":00",""); };
   function panel(top, title, series, targetKey){
     const vals = [];
@@ -2548,7 +2614,7 @@ const SE_CAVEAT = "Sleep efficiency from a diary usually reads a little high, an
 const SE_CAVEAT_CITE = "Diaries overestimate sleep efficiency (about 7 points against EEG in adults; Dietch & Taylor, J Clin Sleep Med 2021;17:1389).";
 function weeklySE(s){
   const weeks = [];
-  s.rows.forEach(r=>{
+  s.ok.forEach(r=>{
     const w = Math.floor(daysFrom(s.first, r.e.date)/7);
     (weeks[w] = weeks[w] || []).push(r);
   });
@@ -2561,6 +2627,7 @@ function weeklySE(s){
   }).filter(Boolean);
 }
 const pct = x => isNaN(x) ? "—" : x.toFixed(0)+"%";
+const fx1 = x => isNaN(x) ? "—" : x.toFixed(1);
 function weeklySETable(s){
   const tbl = el("table",{class:"pernight"});
   tbl.append(el("caption",{class:"sr-only"},"Sleep efficiency by week"));
@@ -2603,8 +2670,8 @@ function renderSummary(){
     pmStat(s.se.m, s.teen ? "Mean SE from lights out" : "Mean sleep efficiency",null,x=>x.toFixed(0)+"%"),
     s.teen ? pmStat(s.seBed.m,"Mean SE from getting into bed",null,x=>x.toFixed(0)+"%") : null,
     pmStat(s.waso.m,"Mean WASO / night",null),
-    el("div",{class:"stat"}, el("div",{class:"v"}, s.nAw.m.toFixed(1)), el("div",{class:"k"},"Awakenings per night ("+s.nAw.tot+" total)")),
-    el("div",{class:"stat"}, el("div",{class:"v"}, s.nHelp.m.toFixed(1)), el("div",{class:"k"},"Parent interventions per night ("+s.nHelp.tot+" total)")),
+    el("div",{class:"stat"}, el("div",{class:"v"}, fx1(s.nAw.m)), el("div",{class:"k"},"Awakenings per night ("+s.nAw.tot+" total)")),
+    el("div",{class:"stat"}, el("div",{class:"v"}, fx1(s.nHelp.m)), el("div",{class:"k"},"Parent interventions per night ("+s.nHelp.tot+" total)")),
     pmStat(s.napSleep.m,"Mean nap sleep / day",null),
     pmStat(s.tst24.m,"Mean 24-hour sleep",null),
     el("div",{class:"stat"}, el("div",{class:"v"}, sri==null? "—" : sri.toFixed(0)), el("div",{class:"k"},"Sleep Regularity Index (usually 0–100; needs consecutive days)"))
@@ -2628,6 +2695,7 @@ function renderSummary(){
     card.append(el("div",{class:"hint",style:"margin-top:4px"}, el("b",null,"Naps: "), napLine(s)));
   if (coverageLine(s.coverage))
     card.append(el("div",{class:"hint",style:"margin-top:4px"}, el("b",null,"Nights: "), coverageLine(s.coverage)));
+  if (leftOutLine(s)) card.append(el("div",{class:"warnmsg"}, leftOutLine(s)));
   if (s.logging)
     card.append(el("div",{class:"hint",style:"margin-top:4px"}, el("b",null,"Logging: "), loggingLine(s.logging)));
   v.append(card);
@@ -2705,6 +2773,7 @@ function buildTextReport(){
   L.push("PEDIATRIC SLEEP DIARY — SUMMARY");
   L.push("Child: "+who+"   Nights: "+s.n+"   "+fmtDate(s.first)+" to "+fmtDate(s.last));
   if (coverageLine(s.coverage)) L.push("  "+coverageLine(s.coverage));
+  if (leftOutLine(s)) L.push("  "+leftOutLine(s));
   L.push("");
   L.push("AVERAGES (± SD where shown)");
   L.push("  Lights out:        "+clock(s.lightsOut.m)+(isNaN(s.lightsOut.sd)?"":"  (SD "+Math.round(s.lightsOut.sd)+" min)"));
@@ -2721,8 +2790,8 @@ function buildTextReport(){
     L.push("  Sleep efficiency:  "+(isNaN(s.se.m)?"—":s.se.m.toFixed(0)+"%"));
   }
   L.push("  WASO per night:    "+dur(s.waso.m));
-  L.push("  Awakenings/night:  "+s.nAw.m.toFixed(1)+"  ("+s.nAw.tot+" total)");
-  L.push("  Parent help/night: "+s.nHelp.m.toFixed(1)+"  ("+s.nHelp.tot+" total)");
+  L.push("  Awakenings/night:  "+fx1(s.nAw.m)+"  ("+s.nAw.tot+" total)");
+  L.push("  Parent help/night: "+fx1(s.nHelp.m)+"  ("+s.nHelp.tot+" total)");
   L.push("  Nap sleep per day: "+dur(s.napSleep.m)+(isNaN(s.nNaps.m) ? "" : "  ("+s.nNaps.m.toFixed(1)+" naps/day)"));
   L.push("  24-h total sleep:  "+dur(s.tst24.m));
   if (sri!=null) L.push("  Sleep Regularity Index: "+sri.toFixed(0)+" / 100");
@@ -2878,16 +2947,16 @@ function buildPrintReport(){
       el("td",null,isNaN(s.se.m)?"—":s.se.m.toFixed(0)+"%"),
       s.teen ? el("td",null,pct(s.seBed.m)) : null,
       el("td",null,dur(s.waso.m)),
-      el("td",null,s.nAw.m.toFixed(1)),
-      el("td",null,s.nHelp.m.toFixed(1)),
+      el("td",null,fx1(s.nAw.m)),
+      el("td",null,fx1(s.nHelp.m)),
       el("td",null,isNaN(s.nNaps.m) ? "—" : s.nNaps.m.toFixed(1)+" ("+dur(s.napSleep.m)+")"),
       el("td",null,dur(s.tst24.m)),
       el("td",null,sri==null?"—":sri.toFixed(0))
     ));
   box.append(el("h2",null,"Averages"), stats);
-  if (s.logging || s.naps.asked || coverageLine(s.coverage))
+  if (s.logging || s.naps.asked || coverageLine(s.coverage) || leftOutLine(s))
     box.append(el("div",{style:"margin-top:6px"}, el("b",null,"Data quality: "),
-      [coverageLine(s.coverage), s.logging ? loggingLine(s.logging) : "", napLine(s)].filter(Boolean).join(" ")));
+      [coverageLine(s.coverage), leftOutLine(s), s.logging ? loggingLine(s.logging) : "", napLine(s)].filter(Boolean).join(" ")));
   if (onsetLine(s))
     box.append(el("div",{style:"margin-top:2px"}, el("b",null,"Falling asleep: "), onsetLine(s)));
   if (s.quality.n)

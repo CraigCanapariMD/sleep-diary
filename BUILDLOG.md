@@ -782,6 +782,41 @@ written first (`npm test`, added in the test-harness PR).
 Tests: 22 pass, 10 todo (the remaining review items, steps C–F).
 CACHE_VERSION 2.9.1 → 2.9.2, package.json 2.9.2, demo and www rebuilt.
 
+### 2026-12-09 (late) — Night calculations (v2.9.3)
+
+Step C of the v2.9.1 review. Tests first; each review item's todo test is
+now a normal test. On the synthetic diary every night's numbers, the SRI
+and the whole text report are unchanged.
+
+1. **Late sleepers** (P0-6). The four main times are read forward, each
+   from the one before, so lights out 3 AM / out of bed 1 PM is 10 hours
+   in bed (it was −840 minutes). A waking after noon counts. On the chart
+   a row still ends at the next noon, so sleep after noon is cut off at the
+   edge there (the numbers count all of it).
+2. **AM/PM slips are caught** in the new reading: more than 12 h from
+   lights out to falling asleep reads as "before lights out"; more than
+   18 h of sleep period, or getting up more than 12 h after waking, is
+   flagged.
+3. **Overlaps count once** (P0-7): overlapping wakings, and overlapping
+   naps. The form notes "Two wakings overlap…" / "Two naps overlap…".
+4. **Impossible nights stay out of the averages** (P0-8). A night whose
+   times don't fit together stays saved, listed and on the chart, but is
+   left out of every average, trend, weekly figure and the SRI. Summary
+   and both reports say: "1 night left out of the averages because its
+   times don't fit together: Thu, Oct 8. Edit that night to fix it."
+   A negative waking length counts as zero; wakings never exceed the sleep
+   period.
+5. **One nap rule** (P1-7): a nap is 1 minute to under 12 hours, in the
+   form, Right now and the report alike.
+6. **Nap length from its times** (P1-11): where a stored length disagrees
+   with the start and end, the times win everywhere.
+7. **Wakings outside the sleep window aren't counted** as wakings or
+   parent help (P1-8), matching the minutes, which already left them out.
+8. A diary where every night is left out shows "—", not "NaN".
+
+Tests: 34 pass, 4 todo (restore, steps D–E). CACHE_VERSION 2.9.2 → 2.9.3,
+package.json 2.9.3, demo and www rebuilt.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26

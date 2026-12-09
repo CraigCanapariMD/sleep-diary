@@ -14,8 +14,8 @@ import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-function appScript() {
-  const html = readFileSync(join(root, "index.html"), "utf8");
+function appScript(htmlPath) {
+  const html = readFileSync(htmlPath || join(root, "index.html"), "utf8");
   const m = html.match(/<script>\n"use strict";([\s\S]*?)<\/script>/);
   if (!m) throw new Error("app script not found in index.html");
   const cut = m[1].indexOf("/* ---------- init ---------- */");
@@ -185,7 +185,7 @@ function fakeIndexedDB(store) {
   };
 }
 
-export function loadApp() {
+export function loadApp(opts = {}) {
   const RealDate = Date;
   let nowMs = null;
   class FakeDate extends RealDate {
@@ -237,7 +237,7 @@ export function loadApp() {
   get dataTooNew(){ return dataTooNew; },
   STORE_KEY, KV, MAX_MISSING, isAutoSkip,
 };`;
-  vm.runInContext(`"use strict";` + appScript() + expose, ctx, { filename: "index.html" });
+  vm.runInContext(`"use strict";` + appScript(opts.html) + expose, ctx, { filename: "index.html" });
   /* capture toasts without the DOM timer */
   ctx.toast = msg => toasts.push(msg);
   vm.runInContext("toast = globalThis.toast;", ctx);
