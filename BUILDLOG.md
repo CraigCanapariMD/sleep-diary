@@ -657,6 +657,34 @@ consultant through live sharing (only nights are).
 CACHE_VERSION 2.7.3 → 2.8.0, demo and www rebuilt.
 Talking point: a gap you admit is better data than a night you guess.
 
+### 2026-12-09 — Catch-up capped at 4 nights; fixing "Right now" times (v2.8.1)
+From Craig's own use:
+- **At most 4 missing nights.** The catch-up card lists the 4 most recent
+  missing nights. Anything older is set aside automatically, so a long gap
+  never becomes a long list. Set-aside nights show as "Not recorded" in
+  Recorded nights (and can still be filled in). In the report they count
+  as "not filled in", not "don't remember": the parent never said that.
+  The "mark all older nights" button is gone.
+- **Fixing a nap.** Craig tapped "Nap started" at 11:05, came back later,
+  tapped "Nap ended", and got a 5-hour nap. The only fix was Undo, which
+  deleted the whole nap. A first version added a pop-up and four small
+  buttons; Craig found that too complicated. Now:
+  - "Nap ended" just records the time. A nap over 3 hours gets a note:
+    "That's a long nap. If it ended earlier, tap Fix."
+  - Each recorded line (nap or lights out) has one **Fix** button. It opens
+    the times to retype, with Save, Cancel and Remove (asks first).
+    Clearing a nap's wake time makes it a running nap again.
+- **Simpler Diary screen.** At most one nudge at a time (none while
+  "Welcome back" shows; then install; then backup). "+ Add last night"
+  now sits above a clinician plan card.
+- **One word for gaps.** On screen, every gap says "Not recorded"; the
+  report still tells "don't remember" apart from "not filled in".
+- **Plain language (aimed at 8th grade).** Rewrote parent-facing text in
+  Setup, install, calendar, plan, form checks, Share, backup, research and
+  consultant cards into shorter sentences and everyday words. The
+  clinician-facing report text and citations are unchanged.
+CACHE_VERSION 2.8.0 → 2.8.1, demo and www rebuilt.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26
