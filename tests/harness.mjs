@@ -60,6 +60,7 @@ class FakeNode {
   appendChild(k) { this.append(k); return k; }
   prepend(...kids) { const save = this.children; this.children = []; this.append(...kids); this.children.push(...save); }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(c => c !== this); }
+  replaceWith(n) { const p = this.parentNode; if (!p) return; const i = p.children.indexOf(this); n.parentNode = p; p.children[i] = n; this.parentNode = null; }
   setAttribute(k, v) { this.attributes[k] = String(v); if (k === "id") this.id = String(v); if (k === "value") this.value = String(v); if (k === "checked") this.checked = true; }
   getAttribute(k) { return k in this.attributes ? this.attributes[k] : null; }
   hasAttribute(k) { return k in this.attributes; }
@@ -233,6 +234,7 @@ export function loadApp() {
   get openForm(){ return openForm; }, set openForm(v){ openForm = v; },
   get newEntryDate(){ return newEntryDate; }, set newEntryDate(v){ newEntryDate = v; },
   get saveTimer(){ return saveTimer; },
+  get dataTooNew(){ return dataTooNew; },
   STORE_KEY, KV, MAX_MISSING, isAutoSkip,
 };`;
   vm.runInContext(`"use strict";` + appScript() + expose, ctx, { filename: "index.html" });
@@ -251,11 +253,13 @@ export function loadApp() {
     get openForm() { return app.openForm; }, set openForm(v) { app.openForm = v; },
     get newEntryDate() { return app.newEntryDate; }, set newEntryDate(v) { app.newEntryDate = v; },
     get saveTimer() { return app.saveTimer; },
+    get dataTooNew() { return app.dataTooNew; },
     STORE_KEY: app.STORE_KEY, KV: app.KV,
     fn: name => ctx[name],
     setNow(iso) { nowMs = iso == null ? null : new RealDate(iso).getTime(); },
     answerConfirm(v) { confirmAnswer = v; },
     fire(type) { (windowListeners[type] || []).forEach(fn => fn({})); document.dispatch(type); },
+    storageEvent(ev) { (windowListeners.storage || []).forEach(fn => fn(ev)); },
     view(name = "diary") { return document.querySelector("#view-" + name); },
     /* a fresh diary with one child, optionally with entries */
     fresh(entries = [], settings = {}) {

@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-wsPcs9XxTNke6M5P8twhtbFoS5UD1yELpseZEsXDXR8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-GsHkqZFTwyQYw7O+i5uae+LMNcqtVVy+0RCJYfxK950='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -483,9 +483,13 @@ const KV = {
     if (idbVal != null) return idbVal;
     try { return window.localStorage.getItem(k); } catch(e){ return null; }
   },
+  /* localStorage first: it is synchronous, so it lands even if the page is
+     closed while IndexedDB is still writing. True if either store took it. */
   async set(k,v){
-    try { await idbSet(k,v); } catch(e){ console.error("idb.set",e); }
-    try { window.localStorage.setItem(k,v); } catch(e){}
+    let ok = false;
+    try { window.localStorage.setItem(k,v); ok = true; } catch(e){}
+    try { await idbSet(k,v); ok = true; } catch(e){ console.error("idb.set",e); }
+    return ok;
   }
 };
 
@@ -497,10 +501,20 @@ function blankState(){
            meta:{ lastBackupAt:null, reminder:{ enabled:false, time:"07:00" } },
            drive:{ fileId:null, lastBackupAt:null } };
 }
+/* Set when the saved diary was written by a newer version of the app than
+   this one (an old copy still cached on the phone). This copy then reads it
+   as best it can but never saves over it; reopening loads the update. */
+let dataTooNew = false;
 function migrateState(s){
   if (!s || typeof s!=="object") return blankState();
-  if (s.version === 2){
-    if (!s.children || !Object.keys(s.children).length) s.children = { c1: blankChild() };
+  if (typeof s.version === "number" && s.version > 2){
+    dataTooNew = true;
+    s = Object.assign({}, s, { version:2 });
+  }
+  if (s.version === 2 || (s.children && typeof s.children === "object")){
+    s.version = 2;
+    if (!s.children || typeof s.children !== "object") s.children = {};
+    if (!Object.keys(s.children).length) s.children = { c1: blankChild() };
     if (!s.children[s.activeChild]) s.activeChild = Object.keys(s.children)[0];
     if (!s.meta) s.meta = { lastBackupAt:null };
     if (!s.meta.reminder) s.meta.reminder = { enabled:false, time:"07:00" };
@@ -553,9 +567,20 @@ function serializeState(){
   if (state.meta) state.meta.savedAt = new Date().toISOString();
   return JSON.stringify(state);
 }
+/* every write goes through here: never over a newer app's data, and say so
+   once if the phone refused to store anything */
+let saveWarned = false;
+function persist(){
+  if (dataTooNew) return;
+  KV.set(STORE_KEY, serializeState()).then(ok=>{
+    if (ok || saveWarned) return;
+    saveWarned = true;
+    toast("This phone could not save the diary. Make a backup on the Share tab.");
+  });
+}
 function saveState(){
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(()=>{ saveTimer = null; KV.set(STORE_KEY, serializeState()); }, 250);
+  saveTimer = setTimeout(()=>{ saveTimer = null; persist(); }, 250);
 }
 /* A save debounced 250 ms ago is lost if the parent swipes the app away
    first — flush it the moment the page is hidden (localStorage write is
@@ -563,10 +588,23 @@ function saveState(){
 function flushSave(){
   if (!saveTimer) return;
   clearTimeout(saveTimer); saveTimer = null;
-  KV.set(STORE_KEY, serializeState());
+  persist();
 }
 window.addEventListener("pagehide", flushSave);
 document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState === "hidden") flushSave(); });
+/* the diary open in two tabs or windows (mostly desktop): when the other one
+   saves, pick up its copy so this one doesn't save over it later. An open
+   night form keeps what was typed; its Save lands on the newer copy. */
+window.addEventListener("storage", ev=>{
+  if (ev.key !== STORE_KEY || !ev.newValue || dataTooNew) return;
+  let next; try { next = JSON.parse(ev.newValue); } catch(e){ return; }
+  if (!next || typeof next !== "object") return;
+  clearTimeout(saveTimer); saveTimer = null;
+  const active = state && state.activeChild;
+  state = migrateState(next);
+  if (active && state.children[active]) state.activeChild = active;
+  if (!editing) render();
+});
 function cur(){ return state.children[state.activeChild]; }
 
 /* Shown in Setup, at the foot of the Share tab and on the printed report.
@@ -1551,21 +1589,28 @@ function rightNowCard(){
   const finish = h >= 4 && h < 12 && !liveEmpty(dY) && !cur().entries[yday];
 
   function act(fn){ fn(); saveState(); renderDiary(); }
+  /* a button records the moment it is tapped, not when the card was drawn:
+     the screen may have sat on a locked phone for an hour */
   const btns = [];
   if (openNap){
     btns.push(["Nap ended", ()=> act(()=>{
-      openNap.woke = t;
-      openNap.dur = String(Math.max(1, hmElapsed(openNap.asleep, t)));
+      const tt = hmOf(liveNow());
+      openNap.woke = tt;
+      openNap.dur = String(Math.max(1, hmElapsed(openNap.asleep, tt)));
     })]);
   } else if (h >= 5 && h < 19 && !(dNap && dNap.lightsOut)){
     btns.push(["Nap started", ()=> act(()=>{
-      liveDraft(today, true).naps.push({ asleep:t, dur:"", woke:"" });
+      const tn = liveNow();
+      liveDraft(localIso(tn), true).naps.push({ asleep:hmOf(tn), dur:"", woke:"" });
     })]);
   }
   if ((h >= 17 || h < 4) && !loDone){
     btns.push(["Lights out now", ()=> act(()=>{
-      const d = liveDraft(loNight, true);
-      d.lightsOut = t; d.at.lightsOut = now.toISOString();
+      const tn = liveNow(), night = liveNightFor("lightsOut", tn);
+      if (cur().entries[night]) return;
+      const d = liveDraft(night, true);
+      if (d.lightsOut) return;   /* already recorded (in another tab, say) */
+      d.lightsOut = hmOf(tn); d.at.lightsOut = tn.toISOString();
     })]);
   }
 
@@ -1644,6 +1689,23 @@ function rightNowCard(){
   return card;
 }
 
+/* Keep the Right now card current: redraw when the app comes back to the
+   front, and refresh the card's clock every 30 seconds (started at init).
+   Never while a form, a Change box or any field is in use. */
+function liveTick(full){
+  if (!state || editing || rnEdit || document.visibilityState === "hidden") return;
+  const v = $("#view-diary");
+  if (!v.classList.contains("active")) return;
+  const f = document.activeElement;
+  if (f && f.matches && f.matches("input,select,textarea")) return;
+  if (full){ renderDiary(); return; }
+  const old = v.querySelector(".rightnow"), fresh = rightNowCard();
+  if (!old || !fresh){ if (!!old !== !!fresh) renderDiary(); return; }
+  if (old.textContent !== fresh.textContent) old.replaceWith(fresh);
+}
+document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState === "visible") liveTick(true); });
+window.addEventListener("pageshow", ev=>{ if (ev.persisted) liveTick(true); });
+
 function backupDue(){
   const n = sortedEntries().length;
   if (n < 3) return false;
@@ -1655,6 +1717,8 @@ function backupDue(){
 
 function renderDiary(){
   const v = $("#view-diary"); v.innerHTML = "";
+  if (dataTooNew) v.append(el("div",{class:"warnmsg",role:"alert",style:"display:block"},
+    "This copy of the app is out of date. Close the app all the way and open it again to update it. Until then, nothing you enter will be saved."));
   if (editing){
     /* Coming back to a form that is still open (after a look at the Chart or
        Summary tab) reattaches the same form, with everything typed so far,
@@ -2097,7 +2161,8 @@ function entryForm(existing, presetDate){
     const check = el("div",{class:"hint row-check"});
     function showCheck(){
       check.textContent = a.time && a.dur !== "" && a.dur != null
-        ? "✓ Woke at "+clockFromHM(a.time)+", awake "+dur(Number(a.dur)) : "";
+        ? "✓ Woke at "+clockFromHM(a.time)+", awake "+dur(Number(a.dur))
+        : (oldUntimed.has(a) && Number(a.dur) > 0 ? "✓ Awake "+dur(Number(a.dur))+" (time not recorded)" : "");
     }
     showCheck();
     /* who helped is a parent's question: not asked when the teen fills it in */
@@ -2116,6 +2181,11 @@ function entryForm(existing, presetDate){
       check, ...help
     );
   }
+  /* nights saved before v2.9.1 could have a waking with minutes but no
+     clock time. Editing such a night keeps it as it was rather than asking
+     for a time nobody can remember now. */
+  const oldUntimed = new WeakSet(existing ? e.awakenings.filter(a=> !a.time && Number(a.dur) > 0) : []);
+  const awDone = a=> (a.time && a.dur !== "" && a.dur != null) || (oldUntimed.has(a) && !a.time && Number(a.dur) > 0);
   function redrawAw(){
     awBox.innerHTML="";
     e.awakenings.forEach((a,i)=> awBox.append(awRow(a,i)));
@@ -2252,7 +2322,7 @@ function entryForm(existing, presetDate){
     /* a row the parent started but didn't finish is not dropped quietly:
        say what's missing and take them to it. Rows left completely empty
        are just removed. */
-    const awBad = e.awakenings.findIndex(a=> (a.time || (a.dur !== "" && a.dur != null)) && !(a.time && a.dur !== "" && a.dur != null));
+    const awBad = e.awakenings.findIndex(a=> (a.time || (a.dur !== "" && a.dur != null)) && !awDone(a));
     if (awBad >= 0){
       const a = e.awakenings[awBad];
       return needsFix("[data-aw='"+awBad+"']", a.time
@@ -2267,7 +2337,7 @@ function entryForm(existing, presetDate){
         : n.asleep ? "The nap at "+clockFromHM(n.asleep)+" needs when it ended. Fill it in or tap Remove."
         : "A nap needs when it started. Fill it in or tap Remove.");
     }
-    e.awakenings = e.awakenings.filter(a=>a.time && a.dur!=="" && a.dur != null);
+    e.awakenings = e.awakenings.filter(awDone);
     e.naps = e.naps.filter(n=>napOk(n));
     if (existing && existing.date !== e.date){ delete cur().entries[existing.date]; }
     if (!teenBand && !(existing && existing.intoBed)) delete e.intoBed;
@@ -2282,8 +2352,9 @@ function entryForm(existing, presetDate){
     const nowIso = new Date().toISOString();
     if (existing) e.editedAt = nowIso; else e.loggedAt = nowIso;
     /* a recorded lights out the parent then changed no longer counts as
-       recorded at the time */
-    if (e.live && (!live || e.lightsOut !== live.lightsOut)) delete e.live.lightsOut;
+       recorded at the time; editing anything else keeps the mark */
+    const loAtTime = existing ? existing.lightsOut : (live && live.lightsOut);
+    if (e.live && e.lightsOut !== loAtTime) delete e.live.lightsOut;
     if (e.live && !Object.keys(e.live).length) delete e.live;
     cur().entries[e.date] = e;
     delete skipMap()[e.date];   /* remembered after all */
@@ -3315,7 +3386,7 @@ async function driveRestore(){
   await loadState();
   /* Write through immediately so IndexedDB (the durable store) holds the
      current state even if the user never edits this session. */
-  KV.set(STORE_KEY, JSON.stringify(state));
+  persist();
   /* A clinician plan arriving in the URL fragment (#plan=…) — decode it,
      then scrub the fragment so the capsule never lingers in the address
      bar or history. The family accepts or declines on the Diary tab. */
@@ -3328,6 +3399,7 @@ async function driveRestore(){
   /* Re-assert the daily reminder in the native shell (survives OS cleanups). */
   if (IS_NATIVE && state.meta.reminder.enabled) applyReminder().catch(()=>{});
   render();
+  if (!PRINT_MODE) setInterval(()=> liveTick(false), 30000);
   /* ?print — pre-build the physician report so the browser's own
      Print / Save-as-PDF captures it (also used to generate the repo's
      sample-report.pdf). */

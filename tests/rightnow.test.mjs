@@ -18,7 +18,7 @@ test("Nap started records the time of the tap", () => {
   assert.equal(app.state.children.c1.live["2026-12-09"].naps[0].asleep, "11:05");
 });
 
-test("a tap later than the screen was drawn records the tap time", { todo: "P0-2: uses the time the card was drawn" }, () => {
+test("a tap later than the screen was drawn records the tap time", () => {
   const app = setup("2026-12-09T19:15:00");
   const c = card(app);                  // screen drawn at 7:15 PM
   app.setNow("2026-12-09T20:00:00");    // parent comes back and taps at 8:00
@@ -26,8 +26,9 @@ test("a tap later than the screen was drawn records the tap time", { todo: "P0-2
   assert.equal(app.state.children.c1.live["2026-12-09"].lightsOut, "20:00");
 });
 
-test("the screen redraws when the app comes back", { todo: "P0-2: no redraw on resume" }, () => {
+test("the screen redraws when the app comes back", () => {
   const app = setup("2026-12-09T19:15:00");
+  app.view().classList.add("active");
   app.fn("renderDiary")();
   app.setNow("2026-12-09T20:00:00");
   app.document.visibilityState = "visible";
@@ -40,4 +41,25 @@ test("a long nap gets the 'tap Change' note", () => {
   const app = setup("2026-12-09T16:10:00");
   app.state.children.c1.live = { "2026-12-09": { naps: [{ asleep: "11:05", woke: "16:05", dur: "300" }], at: {} } };
   assert.match(card(app).textContent, /long nap\. If it ended earlier, tap Change/);
+});
+
+test("lights out tapped after midnight goes on the night before", () => {
+  const app = setup("2026-12-09T23:50:00");
+  const c = card(app);
+  app.setNow("2026-12-10T00:20:00");
+  c.button("Lights out now").click();
+  const d = app.state.children.c1.live["2026-12-09"];
+  assert.equal(d.lightsOut, "00:20");
+  assert.equal(app.state.children.c1.live["2026-12-10"], undefined);
+});
+
+test("no redraw while a Change box is open", () => {
+  const app = setup("2026-12-09T19:15:00");
+  app.view().classList.add("active");
+  app.fn("renderDiary")();
+  app.rnEdit = "lo";
+  const before = app.view().children[0];
+  app.setNow("2026-12-09T20:00:00");
+  app.fire("visibilitychange");
+  assert.equal(app.view().children[0], before);
 });

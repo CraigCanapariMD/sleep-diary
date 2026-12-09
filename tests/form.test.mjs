@@ -29,7 +29,7 @@ test("a half-filled nap blocks Save and says what's missing", () => {
   assert.match(app.toasts.at(-1), /nap at 2:13 PM needs when it ended/);
 });
 
-test("an older night with an untimed waking can still be edited", { todo: "P1-1: regression from v2.9.1" }, () => {
+test("an older night with an untimed waking can still be edited", () => {
   const app = loadApp();
   app.fresh([night("2026-10-05", { awakenings: [{ dur: "45", help: "none" }] })]);
   editNote(app, "2026-10-05", "note only");
@@ -37,9 +37,31 @@ test("an older night with an untimed waking can still be edited", { todo: "P1-1:
   assert.equal(app.state.children.c1.entries["2026-10-05"].awakenings.length, 1, "the old waking is kept");
 });
 
-test("editing a night keeps 'recorded at the time'", { todo: "P1-3: any edit deletes the marker" }, () => {
+test("editing a night keeps 'recorded at the time'", () => {
   const app = loadApp();
   app.fresh([night("2026-12-07", { live: { lightsOut: "2026-12-08T01:00:00.000Z" } })]);
   editNote(app, "2026-12-07", "slept well");
   assert.ok(app.state.children.c1.entries["2026-12-07"].live?.lightsOut);
+});
+
+test("changing lights out on edit drops 'recorded at the time'", () => {
+  const app = loadApp();
+  app.fresh([night("2026-12-07", { live: { lightsOut: "2026-12-08T01:00:00.000Z" } })]);
+  const form = app.fn("entryForm")(app.state.children.c1.entries["2026-12-07"], null);
+  const lo = form.querySelectorAll("input").find(i => i.value === "20:00");
+  input(lo, "20:15");
+  form.button("Save night").click();
+  assert.equal(app.state.children.c1.entries["2026-12-07"].lightsOut, "20:15");
+  assert.equal(app.state.children.c1.entries["2026-12-07"].live, undefined);
+});
+
+test("a new untimed waking still needs its time", () => {
+  const app = loadApp();
+  app.fresh([night("2026-12-07")]);
+  const form = app.fn("entryForm")(app.state.children.c1.entries["2026-12-07"], null);
+  form.button("+ Add a waking").click();
+  input(form.querySelectorAll("[data-aw] input")[1], "20");
+  form.button("Save night").click();
+  assert.match(app.toasts.at(-1), /A waking needs the time/);
+  assert.equal(app.state.children.c1.entries["2026-12-07"].awakenings.length, 0);
 });
