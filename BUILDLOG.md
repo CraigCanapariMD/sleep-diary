@@ -693,6 +693,38 @@ From Craig's own use:
   clinician-facing report text and citations are unchanged.
 CACHE_VERSION 2.8.0 → 2.8.1, demo and www rebuilt.
 
+### 2026-12-09 (later) — Pilot hardening for the IT review (v2.9.0)
+
+The September IT-review prep promised a hardening pass that never shipped.
+A Cowork review caught it. This entry is that pass.
+- **Content-Security-Policy.** A `<meta>` policy in index.html: the page may
+  run only its own inline script (allowed by SHA-256 hash), may load nothing
+  from other sites, and blocks plugins and form posts. The build
+  stamps the hash, so `npm run build` after any script edit is now required,
+  not just tidy. Google's sign-in and Drive hosts are added only when
+  GOOGLE_CLIENT_ID is set. The native www/ copy allows inline script,
+  because Capacitor's Android bridge injects its own.
+- **SECURITY.md.** How to report a problem, what data the app holds (only
+  on the device; nothing leaves unless the family exports it), and which
+  versions get fixes.
+- **Disclaimer.** "Not a Yale app, not for emergencies; call your child's
+  doctor or 911" in Setup, at the foot of the Share tab and on the printed
+  report.
+- **Consultant sync removed.** The Phase 1 skeleton was inert (empty
+  SYNC_ENDPOINT, a const no link can change; `#connect=` only showed a
+  toast), but it was still code a reviewer has to read: a network client
+  for a server that does not exist. Removed. An old copy or backup holding
+  a `sync` field still loads and restores; the field is dropped. The spec
+  stays in docs/specs/consultant-sync.md and the code in git history.
+- **Version.** package.json said 2.0.0 since July; now 2.9.0 to match
+  CACHE_VERSION. A pilot tag is proposed, not pushed.
+Tested in the local preview: app, demo, Share tab, print report and
+calendar files load with no CSP violations; a synthetic backup with a
+`sync` field restores. Not tested: the Google Drive variant of the policy
+(no client ID) and the native shell.
+CACHE_VERSION 2.8.0 → 2.9.0, demo and www rebuilt.
+Talking point: the riskiest code in a review is the code that does nothing.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26
