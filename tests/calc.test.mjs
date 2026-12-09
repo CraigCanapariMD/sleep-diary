@@ -120,3 +120,32 @@ test("a diary where every night is left out still builds a report", () => {
   assert.ok(Number.isNaN(s.se.m));
   assert.doesNotMatch(app.fn("buildTextReport")(), /NaN/);
 });
+
+/* ---- regularity score and days with naps not recorded (P1-9) ---- */
+const day = (date, naps, extra = {}) => ({ date, lightsOut: "20:00", onset: "20:30", wake: "06:30", outOfBed: "07:00",
+  awakenings: [], naps, napAsked: true, notes: "", ...extra });
+const NAP = [{ asleep: "13:00", woke: "14:30", dur: "90" }];
+
+test("SRI: a day with naps not recorded isn't read as a skipped nap", () => {
+  app.fresh([day("2026-12-01", NAP), day("2026-12-02", []), day("2026-12-03", NAP)]);
+  assert.equal(app.fn("computeSRI")(), 100);
+});
+
+test("SRI: a day answered 'no nap' still counts as awake", () => {
+  app.fresh([day("2026-12-01", NAP), day("2026-12-02", [], { noNap: true }), day("2026-12-03", NAP)]);
+  assert.ok(app.fn("computeSRI")() < 100);
+});
+
+test("SRI: identical days with naps every day score 100", () => {
+  app.fresh([day("2026-12-01", NAP), day("2026-12-02", NAP), day("2026-12-03", NAP)]);
+  assert.equal(app.fn("computeSRI")(), 100);
+});
+
+/* ---- mean times either side of noon (P1-6) ---- */
+test("mean wake time of 11:50 AM and 12:10 PM is 12:00 PM", () => {
+  const late = (date, wake) => ({ date, lightsOut: "02:00", onset: "02:30", wake, outOfBed: "12:30", awakenings: [], naps: [], notes: "" });
+  app.fresh([late("2026-12-01", "11:50"), late("2026-12-02", "12:10")]);
+  const s = computeSummary();
+  assert.equal(app.fn("clock")(s.wake.m), "12:00 PM");
+  assert.ok(s.wake.sd < 20, "SD " + s.wake.sd);
+});

@@ -222,6 +222,7 @@ export function loadApp(opts = {}) {
     addEventListener: (t, fn) => { (windowListeners[t] ||= []).push(fn); },
   };
   ctx.window = ctx;
+  ctx.top = ctx; ctx.self = ctx;
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   /* `let`/`const` at the top of a script are not properties of the global,
