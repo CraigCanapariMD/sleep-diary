@@ -3,11 +3,65 @@
    2. Regenerates demo.html from index.html so the two never drift.
    Run via: npm run build */
 import { rmSync, mkdirSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const www = join(root, "www");
+
+/* ---- 0. Content-Security-Policy ----
+   The policy lives in a <meta> tag in index.html (GitHub Pages cannot send
+   headers). The app is one inline <script>, so script-src allows exactly
+   that script by its SHA-256 hash: any other script, injected or remote,
+   is refused. Re-stamped on every build, so run the build after any edit.
+   Nothing outside this site is allowed unless GOOGLE_CLIENT_ID is set
+   (optional Google Drive backup), and then only Google's sign-in and Drive
+   hosts. frame-ancestors cannot be set from a <meta> tag. */
+const CSP_RE = /<meta http-equiv="Content-Security-Policy" content="[^"]*">/;
+function inlineScriptHashes(html) {
+  const out = [];
+  for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))
+    out.push("'sha256-" + createHash("sha256").update(m[1], "utf8").digest("base64") + "'");
+  return out;
+}
+function buildCsp(html, { native = false } = {}) {
+  const google = /const GOOGLE_CLIENT_ID = "[^"]+"/.test(html);
+  const G_SIGNIN = "https://accounts.google.com";
+  const G_API = "https://www.googleapis.com";
+  /* The native shell's Android bridge injects its own inline script at run
+     time, so the hash cannot be known here; www/ allows inline script. */
+  const scripts = native ? ["'self'", "'unsafe-inline'"] : ["'self'", ...inlineScriptHashes(html)];
+  if (google) scripts.push(G_SIGNIN + "/gsi/client");
+  const d = {
+    "default-src": ["'none'"],
+    "script-src": scripts,
+    /* inline <style> plus style="" attributes the app sets on elements */
+    "style-src": ["'self'", "'unsafe-inline'", ...(google ? [G_SIGNIN + "/gsi/style"] : [])],
+    "img-src": ["'self'", "data:", "blob:"],
+    "connect-src": ["'self'", ...(google ? [G_SIGNIN, G_API] : [])],
+    "frame-src": google ? [G_SIGNIN] : ["'none'"],
+    "manifest-src": ["'self'"],
+    "worker-src": ["'self'"],
+    "object-src": ["'none'"],
+    "base-uri": ["'none'"],
+    "form-action": ["'none'"]
+  };
+  return Object.entries(d).map(([k, v]) => k + " " + v.join(" ")).join("; ");
+}
+function withCsp(html, opts) {
+  if (!CSP_RE.test(html)) throw new Error("CSP <meta> tag not found in index.html");
+  /* the meta tag is outside any <script>, so stamping it does not change the hash */
+  return html.replace(CSP_RE, `<meta http-equiv="Content-Security-Policy" content="${buildCsp(html, opts)}">`);
+}
+{
+  const before = readFileSync(join(root, "index.html"), "utf8");
+  const after = withCsp(before);
+  if (after !== before) {
+    writeFileSync(join(root, "index.html"), after);
+    console.log("index.html: Content-Security-Policy updated");
+  } else console.log("index.html: Content-Security-Policy already current");
+}
 
 /* ---- 1. www/ for the native shell ---- */
 const ASSETS = [
@@ -21,6 +75,7 @@ const ASSETS = [
 rmSync(www, { recursive: true, force: true });
 mkdirSync(www);
 for (const f of ASSETS) copyFileSync(join(root, f), join(www, f));
+writeFileSync(join(www, "index.html"), withCsp(readFileSync(join(root, "index.html"), "utf8"), { native: true }));
 console.log(`www/ built (${ASSETS.length} files)`);
 
 /* ---- 2. demo.html = index.html + first-open seed ---- */
@@ -100,7 +155,9 @@ const demoHtml = src
   .replace("<title>Pediatric Sleep Diary</title>", "<title>Pediatric Sleep Diary — Demo</title>")
   .replace('const STORE_KEY = "peds-sleep-diary-v1";', 'const STORE_KEY = "peds-sleep-diary-demo-v1";')
   .replace(marker, seed + marker);
-if (!demoHtml.includes("peds-sleep-diary-demo-v1")) throw new Error("demo storage-key rewrite failed");
-writeFileSync(join(root, "demo.html"), demoHtml);
+/* demo.html has two inline scripts (seed + app), so it gets its own hashes */
+const demoOut = withCsp(demoHtml);
+if (!demoOut.includes("peds-sleep-diary-demo-v1")) throw new Error("demo storage-key rewrite failed");
+writeFileSync(join(root, "demo.html"), demoOut);
 console.log("demo.html regenerated");
 
