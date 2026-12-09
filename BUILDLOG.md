@@ -753,6 +753,35 @@ the nap as 14:13–15:43 (90 min); no help question for a teen reporter; no
 CSP violations.
 CACHE_VERSION 2.9.0 → 2.9.1, demo and www rebuilt.
 
+### 2026-12-09 (night) — Saves and "Right now" (v2.9.2)
+
+The first fixes from the independent v2.9.1 review (Codex), with tests
+written first (`npm test`, added in the test-harness PR).
+
+1. **Older nights can be edited again** (my v2.9.1 regression). A night
+   saved with a waking that has minutes but no clock time used to block
+   Save, even for a note change. Such a waking is now kept as it was, with
+   the check line "✓ Awake 45 min (time not recorded)". A new waking still
+   needs its time.
+2. **"Recorded at the time" survives an edit.** Any edit used to remove
+   the mark from the night, so the report undercounted bedtimes recorded
+   live. Now only changing lights out removes it.
+3. **Saves land when the app is closed.** The quick copy (localStorage)
+   is written first; it used to wait for IndexedDB. If neither store will
+   save, the parent is told once to make a backup.
+4. **An old cached copy can't overwrite newer data.** If the diary was
+   saved by a newer version, this copy shows "This copy of the app is out
+   of date…" and saves nothing until reopened.
+5. **Two tabs:** when another tab or window saves, this one picks up its
+   copy rather than saving over it later.
+6. **"Right now" records the time of the tap**, not the time the card was
+   drawn. The card redraws when the app comes back to the front and its
+   clock updates every 30 seconds (not while a Change box or a field is in
+   use). Lights out tapped after midnight still goes on the night before.
+
+Tests: 22 pass, 10 todo (the remaining review items, steps C–F).
+CACHE_VERSION 2.9.1 → 2.9.2, package.json 2.9.2, demo and www rebuilt.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26
