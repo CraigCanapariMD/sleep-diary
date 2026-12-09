@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-E531wxuzpD/SaQ5v8/I2sNX71cbQk2Bc+RjfkrfJ8Kg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-lwFT/tJtfCXAL465f2uKnI7ushYUGuJkvlFqstad7yc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -3174,28 +3174,111 @@ function backupPayload(){
     children: state.children
   }, null, 1);
 }
+/* ---- reading a backup: checked before anything on the phone changes ----
+   A night, a "Right now" time or a "don't remember" mark that can't be read
+   (a date like 2026-13-45, a time like 25:99) is left out and counted, so one
+   damaged night never stops the rest of a backup from coming back, and never
+   reaches code that would choke on it. */
+function isIsoDate(d){
+  if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = new Date(d+"T12:00:00Z");
+  return !isNaN(t.getTime()) && t.toISOString().slice(0,10) === d;
+}
+const okHM = t => t == null || t === "" || (typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t));
+const okNum = x => x == null || x === "" || (typeof x !== "object" && !isNaN(Number(x)));
+function cleanEntry(e){
+  if (!e || typeof e !== "object" || !isIsoDate(e.date)) return null;
+  if (!["lightsOut","onset","wake","outOfBed","intoBed"].every(k=> okHM(e[k]))) return null;
+  if (e.notes != null && typeof e.notes !== "string") return null;
+  for (const k of ["awakenings","naps"]) if (e[k] != null && !Array.isArray(e[k])) return null;
+  if ((e.awakenings||[]).some(a=> !a || typeof a !== "object" || !okHM(a.time) || !okNum(a.dur))) return null;
+  if ((e.naps||[]).some(n=> !n || typeof n !== "object" || !okHM(n.asleep) || !okHM(n.woke)
+                          || !okHM(n.inBed) || !okHM(n.out) || !okNum(n.dur))) return null;
+  return e;
+}
+function cleanLive(dr){
+  if (!dr || typeof dr !== "object" || !okHM(dr.lightsOut)) return null;
+  const naps = Array.isArray(dr.naps) ? dr.naps : [];
+  if (naps.some(n=> !n || typeof n !== "object" || !okHM(n.asleep) || !okHM(n.woke) || !okNum(n.dur))) return null;
+  const out = { naps: naps.map(n=> ({ asleep:n.asleep||"", dur:n.dur||"", woke:n.woke||"" })),
+                at: (dr.at && typeof dr.at === "object") ? dr.at : {} };
+  if (dr.lightsOut) out.lightsOut = dr.lightsOut;
+  return liveEmpty(out) ? null : out;
+}
+/* -> { kids:[{ srcId, settings, entries:[], live:{}, skipped:{}, plan, planHistory, research }], bad }
+   srcId is null for a v1 backup (it goes to the child on screen). Throws if
+   the file isn't a backup or nothing in it can be read. */
+function readBackup(obj){
+  if (!obj || typeof obj !== "object" || obj.format !== "peds-sleep-diary-backup")
+    throw new Error("Not a sleep diary backup file.");
+  let bad = 0;
+  const str = x => typeof x === "string" ? x : "";
+  function kid(srcId, src){
+    const set = src.settings && typeof src.settings === "object" ? src.settings : {};
+    const k = { srcId, entries:[], live:{}, skipped:{},
+      settings:{ initials:str(set.initials).slice(0,12), ageBand: AGE_BANDS[set.ageBand] ? set.ageBand : "",
+                 reporter: set.reporter === "teen" || set.reporter === "parent" ? set.reporter : "" },
+      plan: src.plan && typeof src.plan === "object" ? src.plan : null,
+      planHistory: Array.isArray(src.planHistory) ? src.planHistory : [],
+      research: src.research && typeof src.research === "object" && typeof src.research.participantCode === "string"
+        ? { participantCode: src.research.participantCode } : null };
+    Object.values(src.entries && typeof src.entries === "object" ? src.entries : {}).forEach(e=>{
+      const c = cleanEntry(e); if (c) k.entries.push(c); else bad++;
+    });
+    Object.entries(src.live && typeof src.live === "object" ? src.live : {}).forEach(([d, dr])=>{
+      const c = isIsoDate(d) ? cleanLive(dr) : null; if (c) k.live[d] = c;
+    });
+    Object.entries(src.skipped && typeof src.skipped === "object" ? src.skipped : {}).forEach(([d, v])=>{
+      if (isIsoDate(d) && typeof v === "string") k.skipped[d] = v;
+    });
+    const used = k.entries.length || Object.keys(k.live).length || Object.keys(k.skipped).length
+              || k.settings.initials || k.plan;
+    return used ? k : null;
+  }
+  const kids = [];
+  if (obj.version >= 2 && obj.children && typeof obj.children === "object"){
+    Object.keys(obj.children).forEach(id=>{
+      const src = obj.children[id];
+      if (!src || typeof src !== "object") return;
+      const k = kid(id, src); if (k) kids.push(k);
+    });
+  } else if (obj.entries && typeof obj.entries === "object"){
+    const k = kid(null, { entries: obj.entries, settings: obj.settings }); if (k) kids.push(k);
+  } else throw new Error("Not a sleep diary backup file.");
+  if (!kids.length) throw new Error(bad ? "None of the nights in this backup could be read." : "This backup has no diary in it.");
+  return { kids, bad };
+}
+/* Which child on this phone each backup child goes to. Same id and the
+   same (or missing) initials: the same child. Same id but different
+   initials: a different child who happened to get the same id on another
+   phone (every phone's first child is "c1"), so it comes in as a new child. */
+function childTargets(kids, S){
+  const norm = x => (x||"").trim().toUpperCase();
+  const taken = new Set(Object.keys(S.children).concat(kids.map(k=> k.srcId).filter(Boolean)));
+  const fresh = ()=>{ let n = 1; while (taken.has("c"+n)) n++; taken.add("c"+n); return "c"+n; };
+  return kids.map(k=>{
+    if (k.srcId == null) return S.activeChild;
+    const here = S.children[k.srcId];
+    if (!here || isPlaceholderChild(here)) return k.srcId;
+    const a = norm(here.settings && here.settings.initials), b = norm(k.settings.initials);
+    return (a && b && a !== b) ? fresh() : k.srcId;
+  });
+}
 /* Nights in a backup whose date is already on this phone with different
    times. Restoring them would replace what's here, so the family is asked
    first. Returns [{child, date}] in date order. */
 function backupConflicts(obj){
-  const out = [];
-  const check = (target, entries, who)=>{
-    if (!target) return;
-    Object.values(entries||{}).forEach(e=>{
-      if (!e || !e.date || !target.entries[e.date]) return;
-      if (JSON.stringify(target.entries[e.date]) !== JSON.stringify(e)) out.push({ child: who, date: e.date });
+  let rb; try { rb = readBackup(obj); } catch(e){ return []; }
+  const tg = childTargets(rb.kids, state), out = [];
+  rb.kids.forEach((k,i)=>{
+    const here = state.children[tg[i]];
+    if (!here) return;
+    k.entries.forEach(e=>{
+      const h = here.entries && here.entries[e.date];
+      if (h && JSON.stringify(h) !== JSON.stringify(e))
+        out.push({ child: here.settings.initials || k.settings.initials || "", date: e.date });
     });
-  };
-  if (!obj || obj.format!=="peds-sleep-diary-backup") return out;
-  if (obj.version>=2 && obj.children && typeof obj.children==="object"){
-    Object.keys(obj.children).forEach(id=>{
-      const src = obj.children[id];
-      if (src && typeof src==="object" && state.children[id])
-        check(state.children[id], src.entries, state.children[id].settings.initials || (src.settings||{}).initials || "");
-    });
-  } else if (obj && typeof obj.entries==="object"){
-    check(cur(), obj.entries, cur().settings.initials || "");
-  }
+  });
   return out.sort((a,b)=> a.date < b.date ? -1 : 1);
 }
 /* A child slot nobody has used yet: what a new phone starts with. */
@@ -3220,76 +3303,70 @@ function restoreBackup(obj){
   const bits = [r.added+" added"];
   if (r.updated) bits.push(r.updated+" replaced");
   if (r.kept) bits.push(r.kept+" kept as they were");
-  toast("Restored: "+bits.join(", "));
+  let msg = "Restored: "+bits.join(", ")+".";
+  /* things the family needs to read, not a passing toast */
+  const more = [];
+  r.newKids.forEach(ini=> more.push((ini || "A child")+" was added as a separate child. Tap “Switch to "+(ini || "unnamed child")+"” on the Diary tab to see their nights."));
+  if (r.bad) more.push(r.bad+" night"+(r.bad===1?"":"s")+" in the backup could not be read and "+(r.bad===1?"was":"were")+" left out.");
+  if (more.length) alert(msg+"\n\n"+more.join("\n")); else toast(msg);
   return r;
 }
 function applyBackup(obj, opts){
   opts = opts || {};
-  if (!obj || obj.format!=="peds-sleep-diary-backup")
-    throw new Error("Not a sleep diary backup file.");
-  let added=0, updated=0, kept=0;
-  const mergeEntries = (target, entries)=>{
-    Object.values(entries||{}).forEach(e=>{
-      if (!e || !e.date) return;
-      const here = target.entries[e.date];
+  const rb = readBackup(obj);
+  /* everything happens on a copy: the diary changes only once all of it worked */
+  const S = JSON.parse(JSON.stringify(state));
+  const tg = childTargets(rb.kids, S);
+  /* a brand-new phone has one empty, unnamed child; restoring should land
+     on the restored diary, not leave the family looking at the empty one */
+  const placeholders = Object.keys(S.children).filter(id=> isPlaceholderChild(S.children[id]));
+  let added = 0, updated = 0, kept = 0;
+  const newKids = [];
+  rb.kids.forEach((k,i)=>{
+    const id = tg[i];
+    if (!S.children[id]){
+      S.children[id] = blankChild();
+      Object.assign(S.children[id].settings, k.settings);
+      if (k.srcId && id !== k.srcId) newKids.push(k.settings.initials);
+    } else {
+      const st = S.children[id].settings;
+      ["initials","ageBand","reporter"].forEach(f=>{ if (k.settings[f] && !st[f]) st[f] = k.settings[f]; });
+    }
+    const dst = S.children[id];
+    if (!dst.entries) dst.entries = {};
+    if (!dst.live || typeof dst.live !== "object") dst.live = {};
+    if (!dst.skipped) dst.skipped = {};
+    /* the clinician plan and study code travel with the backup too — a new
+       phone should not silently lose them. Anything else in an old backup
+       (such as a leftover `sync` field) is ignored. */
+    if (k.plan && !dst.plan) dst.plan = k.plan;
+    if (k.planHistory.length && !(dst.planHistory||[]).length) dst.planHistory = k.planHistory;
+    if (k.research && k.research.participantCode && !(dst.research && dst.research.participantCode))
+      dst.research = k.research;
+    k.entries.forEach(e=>{
+      const here = dst.entries[e.date];
       if (here){
         if (JSON.stringify(here) === JSON.stringify(e)) return;   /* same night, nothing to do */
         if (opts.keepExisting){ kept++; return; }
         updated++;
       } else added++;
-      target.entries[e.date]=e;
+      dst.entries[e.date] = e;
     });
-  };
-  /* a brand-new phone has one empty, unnamed child; restoring should land
-     on the restored diary, not leave the family looking at the empty one */
-  const placeholders = Object.keys(state.children).filter(id=> isPlaceholderChild(state.children[id]));
-  if (obj.version>=2 && obj.children && typeof obj.children==="object"){
-    Object.keys(obj.children).forEach(id=>{
-      const src = obj.children[id];
-      if (!src || typeof src!=="object") return;
-      if (!state.children[id]){
-        state.children[id] = blankChild();
-        state.children[id].settings = Object.assign(blankChild().settings, src.settings||{});
-      } else if (src.settings){
-        if (src.settings.initials && !state.children[id].settings.initials)
-          state.children[id].settings.initials = src.settings.initials;
-        if (src.settings.ageBand && !state.children[id].settings.ageBand)
-          state.children[id].settings.ageBand = src.settings.ageBand;
-        if (src.settings.reporter && !state.children[id].settings.reporter)
-          state.children[id].settings.reporter = src.settings.reporter;
-      }
-      /* the clinician plan and study code travel with the backup too —
-         a new phone should not silently lose them. Anything else in an old
-         backup (such as a leftover `sync` field) is ignored. */
-      const dst = state.children[id];
-      if (src.plan && !dst.plan) dst.plan = src.plan;
-      if (Array.isArray(src.planHistory) && src.planHistory.length && !(dst.planHistory||[]).length)
-        dst.planHistory = src.planHistory;
-      if (src.research && src.research.participantCode && !(dst.research && dst.research.participantCode))
-        dst.research = { participantCode: src.research.participantCode };
-      mergeEntries(dst, src.entries);
-      /* nights marked "don't remember" travel too, unless the night is
-         recorded here (a recorded night always wins) */
-      Object.keys(src.skipped||{}).forEach(d=>{
-        if (!dst.entries[d] && !skipMap(dst)[d]) skipMap(dst)[d] = src.skipped[d];
-      });
-    });
-    const restored = Object.keys(obj.children).filter(id=> state.children[id] && !isPlaceholderChild(state.children[id]));
-    if (restored.length){
-      placeholders.forEach(id=>{ if (!obj.children[id]) delete state.children[id]; });
-      if (!state.children[state.activeChild] || isPlaceholderChild(state.children[state.activeChild]))
-        state.activeChild = restored[0];
-    }
-  } else if (typeof obj.entries==="object"){
-    /* v1 backup: merge into the active child */
-    mergeEntries(cur(), obj.entries);
-    if (obj.settings && obj.settings.initials && !cur().settings.initials)
-      cur().settings.initials = obj.settings.initials;
-  } else {
-    throw new Error("Not a sleep diary backup file.");
+    /* "don't remember" marks and unfinished "Right now" times travel too,
+       unless the night is recorded (a recorded night always wins) */
+    Object.keys(k.skipped).forEach(d=>{ if (!dst.entries[d] && !dst.skipped[d]) dst.skipped[d] = k.skipped[d]; });
+    Object.keys(k.live).forEach(d=>{ if (!dst.entries[d] && liveEmpty(dst.live[d])) dst.live[d] = k.live[d]; });
+    Object.keys(dst.skipped).forEach(d=>{ if (dst.entries[d]) delete dst.skipped[d]; });
+  });
+  const restored = tg.filter(id=> S.children[id] && !isPlaceholderChild(S.children[id]));
+  if (restored.length){
+    placeholders.forEach(id=>{ if (!tg.includes(id)) delete S.children[id]; });
+    if (!S.children[S.activeChild] || isPlaceholderChild(S.children[S.activeChild]))
+      S.activeChild = restored[0];
   }
+  state = S;
   saveState();
-  return {added, updated, kept};
+  return { added, updated, kept, bad: rb.bad, newKids };
 }
 
 let gisLoaded = null;

@@ -817,6 +817,34 @@ and the whole text report are unchanged.
 Tests: 34 pass, 4 todo (restore, steps D–E). CACHE_VERSION 2.9.2 → 2.9.3,
 package.json 2.9.3, demo and www rebuilt.
 
+### 2026-12-09 (later) — Safer restore (v2.9.4)
+
+Step D of the v2.9.1 review (P0-4, the restore half of P0-5, P1-10).
+Tests first; all of the review's todo tests now pass (45 tests, 0 todo).
+
+1. **The backup is checked before anything changes.** A night with an
+   impossible date (2026-13-45) or time (25:99), or a broken waking or nap
+   list, is left out and counted; the rest of the backup still comes back.
+   Bad dates used to go straight in, where the catch-up loop could hang on
+   them. A file that isn't a backup, or has nothing readable, changes
+   nothing.
+2. **Restore works on a copy** and swaps it in only when all of it worked.
+3. **Two children, one id.** Every phone calls its first child "c1". A
+   backup child with the same id but different initials now comes in as a
+   separate child instead of being merged into the one here; the
+   "replace these nights?" question no longer compares the two.
+4. **Unfinished "Right now" times come back** with the backup.
+5. **A recorded night always clears its "don't remember" mark**, including
+   one restored over a mark made here.
+6. When something needs reading (a separate child added, nights left
+   out), the result is a message box, not a passing toast:
+   "XY was added as a separate child. Tap “Switch to XY” on the Diary tab
+   to see their nights." / "1 night in the backup could not be read and
+   was left out."
+
+The synthetic example backup restores whole (21 nights, 0 left out).
+CACHE_VERSION 2.9.3 → 2.9.4, package.json 2.9.4, demo and www rebuilt.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26
