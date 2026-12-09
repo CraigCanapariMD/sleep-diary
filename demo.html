@@ -1408,7 +1408,10 @@ function calGoogleHref(hm){
 function calendarReminder(){
   const box = el("div",{id:"calReminder"});
   const time = calDefaultTime();
-  const apple = el("a",{class:"btn-link btn-secondary",href:calAppleHref(time),target:"_blank",rel:"noopener",
+  /* same tab on purpose: iOS shows its "Add to Calendar" sheet over the
+     diary; opened in a new tab (target=_blank) it showed only a blank page
+     (iPhone simulator, iOS 26.5) */
+  const apple = el("a",{class:"btn-link btn-secondary",href:calAppleHref(time),
     onclick:()=>{ state.meta.calAddedAt = new Date().toISOString(); saveState(); }},"Add to Apple Calendar (iPhone)");
   const google = el("a",{class:"btn-link btn-secondary",href:calGoogleHref(time),target:"_blank",rel:"noopener",
     onclick:()=>{ state.meta.calAddedAt = new Date().toISOString(); saveState(); }},"Add to Google Calendar");

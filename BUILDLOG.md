@@ -647,7 +647,12 @@ note he worked out separately:
   backups; a recorded night always wins.
 - No "same as the night before" copy: it would invent regularity and
   flatter the regularity index.
-Not done: real-phone tests of both calendar paths. Marks are not sent to a
+iPhone simulator (iOS 26.5): the Apple button first opened a blank new
+tab, because the link had target=_blank. Opened in the same tab, iOS shows
+its own "Add to Calendar" sheet over the diary (daily repeat, alert at the
+event time), in Safari and in the Home Screen app, and a second tap finds
+the same event instead of adding another. Fixed before merge.
+Not done: a real iPhone, and the Google button on a real Android phone. Marks are not sent to a
 consultant through live sharing (only nights are).
 CACHE_VERSION 2.7.3 → 2.8.0, demo and www rebuilt.
 Talking point: a gap you admit is better data than a night you guess.
