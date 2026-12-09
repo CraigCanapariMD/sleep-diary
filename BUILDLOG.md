@@ -719,10 +719,10 @@ A Cowork review caught it. This entry is that pass.
 - **Version.** package.json said 2.0.0 since July; now 2.9.0 to match
   CACHE_VERSION. A pilot tag is proposed, not pushed.
 Tested in the local preview: app, demo, Share tab, print report and
-calendar files load with no CSP violations; a synthetic backup with a
+the calendar buttons work with no CSP violations; a synthetic backup with a
 `sync` field restores. Not tested: the Google Drive variant of the policy
 (no client ID) and the native shell.
-CACHE_VERSION 2.8.0 → 2.9.0, demo and www rebuilt.
+CACHE_VERSION 2.8.2 → 2.9.0 (rebased after #21), demo and www rebuilt.
 Talking point: the riskiest code in a review is the code that does nothing.
 
 ## Other tboughts
