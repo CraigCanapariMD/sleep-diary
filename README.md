@@ -35,6 +35,10 @@ backup). Works fully offline once opened; supports multiple children per device.
   `qrcodegen.js` (its QR library — Nayuki, MIT). Safe to delete if you don't
   use plans.
 
+- `tests/` — automated checks (`npm test`, Node 22 or later, no installs
+  needed). They run the real script from `index.html` against made-up nights.
+  Not needed on the website, and harmless there.
+
 ## How families use it (no accounts, nothing to install from a store)
 
 Parents scan a QR code or open the clinic's link, then "Add to Home Screen."
