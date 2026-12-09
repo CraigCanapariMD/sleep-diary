@@ -677,7 +677,7 @@ From Craig's own use:
 - **Simpler Diary screen.** At most one nudge at a time (none while
   "Welcome back" shows; then install; then backup). "+ Add last night"
   now sits above a clinician plan card.
-- **Calendar reminder starts tomorrow.** Craig saw the Apple event start
+- **Calendar reminder starts tomorrow** (shipped separately as v2.8.2: #19 merged before this commit). Craig saw the Apple event start
   on Dec 1 (the fixed date in the static files). The calendar file is now
   made on the phone, starting tomorrow. iPhone simulator (iOS 26.5): Safari
   and the Home Screen app both showed iOS's Add to Calendar sheet with
