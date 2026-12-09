@@ -725,6 +725,34 @@ the calendar buttons work with no CSP violations; a synthetic backup with a
 CACHE_VERSION 2.8.2 → 2.9.0 (rebased after #21), demo and www rebuilt.
 Talking point: the riskiest code in a review is the code that does nothing.
 
+### 2026-12-09 (evening) — Consistency pass (v2.9.1)
+Craig found the morning form asked for a nap's length in minutes while
+"Right now" asked for start and end times, and that a nap row felt
+unfinished. A pass over the parent screens found nine fixes:
+1. **Naps are start and end times everywhere.** The form asks "Fell asleep
+   at" and "Woke up at" (it used to ask "Slept for (minutes)"). "+ Usual
+   nap" and the open-nap hint use times too. Stored data is unchanged
+   (asleep, woke, dur).
+2. **A check line on each finished row:** "✓ Nap 1:00 PM to 2:30 PM (1 h
+   30 min)", "✓ Woke at 2:10 AM, awake 20 min".
+3. **No more silent drops.** Save night used to throw away a half-filled
+   nap or waking and still say "Night saved". It now stops, scrolls to
+   the row, focuses the empty box and says what's missing. Empty rows are
+   still just removed.
+4. **Teens aren't asked "Did you go in / help?"** about their own wakings.
+5. **"Waking", not "awakening"**, on screen ("Night wakings", "+ Add a
+   waking"). Reports and exports keep "awakenings".
+6. **"✎ Change", not "Fix"**, on "Right now" lines, matching Setup and the
+   fell-asleep line.
+7. **One way to write a length** ("1 h 30 min").
+8. **Plain copy message:** "The summary is selected. Tap Copy."
+9. **Teens see "Out of bed"**, not "Out of bed / out of crib".
+Tested in the local preview with the synthetic diary: half-filled nap and
+waking each blocked Save with the right message; the finished night saved
+the nap as 14:13–15:43 (90 min); no help question for a teen reporter; no
+CSP violations.
+CACHE_VERSION 2.9.0 → 2.9.1, demo and www rebuilt.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26

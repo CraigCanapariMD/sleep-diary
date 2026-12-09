@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-2NzCyA+yZ9YA6MSD28UAUijL0JXDPhu22xwGSxFo4fE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-wsPcs9XxTNke6M5P8twhtbFoS5UD1yELpseZEsXDXR8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -186,6 +186,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
 /* "Right now" card: one big button, then each recorded time with its fixes */
 .rn-line{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:15px}
 .rn-fix{display:flex;gap:6px;flex-wrap:wrap}
+.row-check{color:var(--color-text)}
 .rn-edit{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 .rn-edit>.btn-row{grid-column:1 / -1;margin-top:0}
 .rn-fix button{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-link);font-weight:700;font-size:14.5px;padding:6px 12px;border-radius:999px;min-height:44px}
@@ -1536,7 +1537,7 @@ function liveSummary(dr){
   if (dr.lightsOut) bits.push("lights out "+clockFromHM(dr.lightsOut));
   return bits.join(" · ");
 }
-let rnEdit = null;   /* which "Right now" line has its Fix box open: "nap:<i>" or "lo" */
+let rnEdit = null;   /* which "Right now" line has its Change box open: "nap:<i>" or "lo" */
 function rightNowCard(){
   const now = liveNow(), h = now.getHours(), t = hmOf(now), today = localIso(now);
   livePrune(today);
@@ -1568,18 +1569,18 @@ function rightNowCard(){
     })]);
   }
 
-  /* What has been recorded. Each line has one "Fix" button, which opens the
+  /* What has been recorded. Each line has one "Change" button, which opens the
      times to retype (or remove). Kept to one button on purpose: a parent
      with a child in their arms should not have to choose between four. */
   const lines = [];
   function dropEmpty(date){ const L = liveDrafts(); if (liveEmpty(L[date])) delete L[date]; }
   function line(label, key, aria, note){
     const row = el("div",{class:"rn-line"}, el("span",null,"✓ "+label),
-      el("span",{class:"rn-fix"}, el("button",{type:"button","aria-label":aria,onclick:()=>{ rnEdit = key; renderDiary(); }},"Fix")));
+      el("span",{class:"rn-fix"}, el("button",{type:"button","aria-label":aria,onclick:()=>{ rnEdit = key; renderDiary(); }},"✎ Change")));
     lines.push(row);
     if (note) lines.push(el("div",{class:"hint",style:"margin-top:4px"},note));
   }
-  /* the open "Fix" box: time fields, Save, Cancel, and Remove (asks first) */
+  /* the open "Change" box: time fields, Save, Cancel, and Remove (asks first) */
   function editor(fields, save, removeAsk, remove){
     const inputs = fields.map(([, val])=> el("input",{type:"time", value:val||""}));
     const box = el("div",{class:"rn-edit"});
@@ -1613,10 +1614,10 @@ function rightNowCard(){
     }
     const mins = Number(n.dur);
     if (n.woke) line("Nap "+clockFromHM(n.asleep)+" to "+clockFromHM(n.woke)+" ("+dur(mins)+")", "nap:"+i,
-      "Fix this nap's times",
+      "Change this nap's times",
       /* most often a forgotten "Nap ended" tap */
-      mins > 180 ? "That's a long nap. If it ended earlier, tap Fix." : "");
-    else line("Nap started "+clockFromHM(n.asleep), "nap:"+i, "Fix when the nap started");
+      mins > 180 ? "That's a long nap. If it ended earlier, tap Change." : "");
+    else line("Nap started "+clockFromHM(n.asleep), "nap:"+i, "Change when the nap started");
   });
   /* in the morning, last night's lights out is in the "Finish" summary */
   if (dLo && dLo.lightsOut && !finish){
@@ -1624,7 +1625,7 @@ function rightNowCard(){
       if (!v){ toast("Enter a time"); return false; }
       dLo.lightsOut = v;
     }, "Remove lights out?", ()=>{ delete dLo.lightsOut; delete dLo.at.lightsOut; dropEmpty(loNight); });
-    else line("Lights out "+clockFromHM(dLo.lightsOut), "lo", "Fix lights out time");
+    else line("Lights out "+clockFromHM(dLo.lightsOut), "lo", "Change lights out time");
   }
 
   if (!btns.length && !lines.length && !finish) return null;
@@ -2085,7 +2086,7 @@ function entryForm(existing, presetDate){
     onsetBox,
     el("div",{class:"grid2",style:"margin-top:10px"},
       timeField("Woke up for the day","wake",{cascadeTo:"outOfBed"}),
-      timeField("Out of bed / out of crib","outOfBed")
+      timeField(teenBand ? "Out of bed" : "Out of bed / out of crib","outOfBed")
     ),
     warn, preview, softBox
   );
@@ -2093,17 +2094,26 @@ function entryForm(existing, presetDate){
   /* awakenings */
   const awBox = el("div");
   function awRow(a, idx){
-    return el("div",{class:"sub-item"},
+    const check = el("div",{class:"hint row-check"});
+    function showCheck(){
+      check.textContent = a.time && a.dur !== "" && a.dur != null
+        ? "✓ Woke at "+clockFromHM(a.time)+", awake "+dur(Number(a.dur)) : "";
+    }
+    showCheck();
+    /* who helped is a parent's question: not asked when the teen fills it in */
+    const help = reporter() === "teen" ? [] : [
+      el("label",null,"Did you go in / help?"),
+      el("select",{onchange:ev=>a.help=ev.target.value},
+        helpChoices(a.help).map(k=> el("option",{value:k, ...(a.help===k?{selected:""}:{})}, HELP_LABELS[k])))];
+    return el("div",{class:"sub-item","data-aw":idx},
       el("button",{class:"btn-danger rm",onclick:()=>{ e.awakenings.splice(idx,1); redrawAw(); refresh(); }},"Remove"),
       el("div",{class:"grid2"},
         el("div",null, el("label",null,"Woke at"),
-          el("input",{type:"time",value:a.time||"",oninput:ev=>{ a.time=ev.target.value; refresh(); }})),
+          el("input",{type:"time",value:a.time||"",oninput:ev=>{ a.time=ev.target.value; showCheck(); refresh(); }})),
         el("div",null, el("label",null,"Awake for (minutes)"),
-          el("input",{type:"number",min:"0",step:"1",inputmode:"numeric",value:a.dur||"",oninput:ev=>{ a.dur=ev.target.value; refresh(); }}))
+          el("input",{type:"number",min:"0",step:"1",inputmode:"numeric",value:a.dur||"",oninput:ev=>{ a.dur=ev.target.value; showCheck(); refresh(); }}))
       ),
-      el("label",null,"Did you go in / help?"),
-      el("select",{onchange:ev=>a.help=ev.target.value},
-        helpChoices(a.help).map(k=> el("option",{value:k, ...(a.help===k?{selected:""}:{})}, HELP_LABELS[k])))
+      check, ...help
     );
   }
   function redrawAw(){
@@ -2112,34 +2122,39 @@ function entryForm(existing, presetDate){
   }
   redrawAw();
   card.append(
-    el("label",{style:"margin-top:14px"},"Night awakenings"),
+    el("label",{style:"margin-top:14px"},"Night wakings"),
     awBox,
-    el("button",{class:"btn-ghost",onclick:()=>{ e.awakenings.push({time:"",dur:"",help:"none"}); redrawAw(); }},"+ Add an awakening")
+    el("button",{class:"btn-ghost",onclick:()=>{ e.awakenings.push({time:"",dur:"",help:"none"}); redrawAw(); }},"+ Add a waking")
   );
 
-  /* naps (during the day before this night) — start time + duration, the same
-     shape as a night awakening; n.woke stays the stored end time so the chart,
-     the report and the exports keep reading one field. */
+  /* naps (during the day before this night): when the child fell asleep and
+     woke up, the same two times "Right now" and its Change box use. The
+     length is worked out (n.dur) and shown on the check line; n.woke stays the
+     stored end time so the chart, the report and the exports keep reading
+     one field. */
   const napBox = el("div");
+  function napOk(n){ const m = n.asleep && n.woke ? hmElapsed(n.asleep, n.woke) : 0; return m > 0 && m < 12*60; }
   function napRow(n, idx){
-    const endHint = el("div",{class:"hint"});
-    function showEnd(){
-      endHint.textContent = n.woke ? "Woke at "+clockFromHM(n.woke) : "";
+    const check = el("div",{class:"hint row-check"});
+    function showCheck(){
+      if (napOk(n)) check.textContent = "✓ Nap "+clockFromHM(n.asleep)+" to "+clockFromHM(n.woke)+" ("+dur(Number(n.dur))+")";
+      else if (n.asleep && n.woke) check.textContent = "Check the times: the nap can't end before it starts.";
+      else check.textContent = "";
     }
-    function setEnd(){
-      n.woke = (n.asleep && n.dur !== "" && Number(n.dur) > 0) ? hmAdd(n.asleep, Number(n.dur)) : "";
-      showEnd(); refresh();
+    function setTimes(){
+      n.dur = napOk(n) ? String(hmElapsed(n.asleep, n.woke)) : "";
+      showCheck(); refresh();
     }
-    showEnd();
-    return el("div",{class:"sub-item"},
+    showCheck();
+    return el("div",{class:"sub-item","data-nap":idx},
       el("button",{class:"btn-danger rm",onclick:()=>{ e.naps.splice(idx,1); redrawNaps(); refresh(); }},"Remove"),
       el("div",{class:"grid2"},
         el("div",null, el("label",null,"Fell asleep at"),
-          el("input",{type:"time",value:n.asleep||"",oninput:ev=>{ n.asleep=ev.target.value; setEnd(); }})),
-        el("div",null, el("label",null,"Slept for (minutes)"),
-          el("input",{type:"number",min:"1",step:"1",inputmode:"numeric",value:napDur(n),oninput:ev=>{ n.dur=ev.target.value; setEnd(); }}))
+          el("input",{type:"time",value:n.asleep||"",oninput:ev=>{ n.asleep=ev.target.value; setTimes(); }})),
+        el("div",null, el("label",null,"Woke up at"),
+          el("input",{type:"time",value:n.woke||"",oninput:ev=>{ n.woke=ev.target.value; setTimes(); }}))
       ),
-      endHint
+      check
     );
   }
   /* one-tap answers for a child who usually naps: the usual nap(s), or
@@ -2165,7 +2180,7 @@ function entryForm(existing, presetDate){
       napChips.append(el("button",{type:"button",onclick:()=>{
         e.naps.push({ asleep:u.asleep, dur:u.dur, woke:u.woke });
         usualLeft.splice(ui,1); delete e.noNap; redrawNaps(); refresh();
-      }},"+ Usual nap ("+clockFromHM(u.asleep)+", "+u.dur+" min)"));
+      }},"+ Usual nap ("+clockFromHM(u.asleep)+" to "+clockFromHM(u.woke || hmAdd(u.asleep, Number(u.dur)))+")"));
     });
     if (!e.naps.length)
       napChips.append(el("button",{type:"button",onclick:()=>{ e.noNap = true; redrawNaps(); }},"No nap that day"));
@@ -2173,7 +2188,7 @@ function entryForm(existing, presetDate){
   redrawNaps();
   card.append(
     el("label",{style:"margin-top:14px"},"Naps that day (before this bedtime)"),
-    ...(liveOpenNap ? [el("div",{class:"hint"},"The nap that started at "+clockFromHM(liveOpenNap.asleep)+" has no end time. Add how long it lasted.")] : []),
+    ...(liveOpenNap ? [el("div",{class:"hint"},"The nap that started at "+clockFromHM(liveOpenNap.asleep)+" has no end time. Add when it ended.")] : []),
     napBox, napChips,
     el("button",{class:"btn-ghost",onclick:()=>{ e.naps.push({asleep:"",dur:"",woke:""}); delete e.noNap; redrawNaps(); }},
       napAsk && habit.usual.length ? "+ Add a different nap" : "+ Add a nap")
@@ -2205,6 +2220,15 @@ function entryForm(existing, presetDate){
     el("textarea",{oninput:ev=>e.notes=ev.target.value}, e.notes||"")
   );
 
+  function needsFix(sel, msg){
+    const row = card.querySelector(sel);
+    if (row){
+      row.scrollIntoView({block:"center"});
+      const empty = [...row.querySelectorAll("input")].find(i=> !i.value) || row.querySelector("input");
+      if (empty) setTimeout(()=> empty.focus(), 300);
+    }
+    toast(msg);
+  }
   const btns = el("div",{class:"btn-row"});
   btns.append(el("button",{class:"btn-secondary",onclick:()=>{
     if (JSON.stringify(e) !== snap &&
@@ -2225,8 +2249,26 @@ function entryForm(existing, presetDate){
     /* guard against silently replacing an already-recorded night */
     const clobbers = cur().entries[e.date] && (!existing || existing.date !== e.date);
     if (clobbers && !confirm("The night of "+fmtDate(e.date)+" is already recorded. Replace it with this entry?")) return;
-    e.awakenings = e.awakenings.filter(a=>a.time && a.dur!=="");
-    e.naps = e.naps.filter(n=>n.asleep && n.woke && Number(napDur(n)) > 0);
+    /* a row the parent started but didn't finish is not dropped quietly:
+       say what's missing and take them to it. Rows left completely empty
+       are just removed. */
+    const awBad = e.awakenings.findIndex(a=> (a.time || (a.dur !== "" && a.dur != null)) && !(a.time && a.dur !== "" && a.dur != null));
+    if (awBad >= 0){
+      const a = e.awakenings[awBad];
+      return needsFix("[data-aw='"+awBad+"']", a.time
+        ? "The waking at "+clockFromHM(a.time)+" needs how many minutes they were awake. Fill it in or tap Remove."
+        : "A waking needs the time "+(reporter()==="teen" ? "you" : "they")+" woke. Fill it in or tap Remove.");
+    }
+    const napBad = e.naps.findIndex(n=> (n.asleep || n.woke) && !napOk(n));
+    if (napBad >= 0){
+      const n = e.naps[napBad];
+      return needsFix("[data-nap='"+napBad+"']",
+        n.asleep && n.woke ? "Check the nap times: the nap can't end before it starts."
+        : n.asleep ? "The nap at "+clockFromHM(n.asleep)+" needs when it ended. Fill it in or tap Remove."
+        : "A nap needs when it started. Fill it in or tap Remove.");
+    }
+    e.awakenings = e.awakenings.filter(a=>a.time && a.dur!=="" && a.dur != null);
+    e.naps = e.naps.filter(n=>napOk(n));
     if (existing && existing.date !== e.date){ delete cur().entries[existing.date]; }
     if (!teenBand && !(existing && existing.intoBed)) delete e.intoBed;
     if (napAsk) e.napAsked = true; else delete e.napAsked;
@@ -2910,7 +2952,7 @@ function renderShare(){
       catch(err){
         const r = document.createRange(); r.selectNodeContents(pre);
         const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
-        toast("Select-all done — copy manually");
+        toast("The summary is selected. Tap Copy.");
       }
     }},"Copy summary")
   ));
