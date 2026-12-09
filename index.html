@@ -559,7 +559,7 @@ function dur(mins){
   if (mins < 0) mins = 0;
   const h = Math.floor(mins/60), m = mins%60;
   if (h===0) return m + " min";
-  return h + " h " + (m? m+" min" : "");
+  return m ? h + " h " + m + " min" : h + " h";
 }
 /* Nap length in minutes. Naps entered before the duration field existed only
    carry asleep/woke, so fall back to the elapsed clock time between them. */
@@ -1158,6 +1158,7 @@ function installBanner(){
 /* ---------- diary view ---------- */
 let editing = null;      // date being edited, or "__new__"
 let newEntryDate = null; // preset date when adding a missed night
+let openForm = null;      // the entry form while it is open: { key, card }
 let setupOpen = false;    // folded Setup card opened with "change"
 const setupDoneFor = new Set(); // children whose Setup got "Done" before a first night
 let pendingPlan = null;  // decoded #plan= capsule awaiting the family's accept
@@ -1371,10 +1372,18 @@ function backupDue(){
 function renderDiary(){
   const v = $("#view-diary"); v.innerHTML = "";
   if (editing){
-    const preset = newEntryDate; newEntryDate = null;
-    v.append(entryForm(editing === "__new__" ? null : cur().entries[editing], preset));
+    /* Coming back to a form that is still open (after a look at the Chart or
+       Summary tab) reattaches the same form, with everything typed so far,
+       instead of building a fresh one from the saved night. */
+    const key = state.activeChild+"|"+editing;
+    if (!openForm || openForm.key !== key){
+      const preset = newEntryDate; newEntryDate = null;
+      openForm = { key, card: entryForm(editing === "__new__" ? null : cur().entries[editing], preset) };
+    }
+    v.append(openForm.card);
     return;
   }
+  openForm = null;
 
   /* clinician plan arriving via link — the family decides */
   if (pendingPlan) v.append(planOfferCard());
@@ -1590,7 +1599,10 @@ function entryForm(existing, presetDate){
 
   function timeField(labelTxt, key, opts){
     opts = opts||{};
-    const defaultVal = (prev && prev[key]) || opts.defaultVal || "";
+    /* the previous night is a good starting point; with no previous night
+       the field starts empty rather than with a made-up time a parent
+       could save without noticing */
+    const defaultVal = (prev && prev[key]) || "";
     if (!existing && !e[key] && defaultVal) e[key] = defaultVal;
     const inp = el("input",{type:"time", value:e[key]||"",
       oninput:ev=>{
@@ -1640,6 +1652,7 @@ function entryForm(existing, presetDate){
     card.append(el("div",{class:"hint"},"Filled in from what you recorded at the time: "+liveBits.join(", ")+"."
       + (prev ? " Other times start from your last entry ("+fmtDate(prev.date)+")." : "")));
   else if (prev) card.append(el("div",{class:"hint"},"Times start from your last entry ("+fmtDate(prev.date)+") — adjust what changed."));
+  else if (!existing) card.append(el("div",{class:"hint"},"Enter the times for this night. Your best guess is fine."));
 
   /* clinician plan strip: that night's computed targets + checklist */
   const plan = cur().plan;
@@ -1668,7 +1681,7 @@ function entryForm(existing, presetDate){
   }
   drawPlanStrip();
   card.append(planBox);
-  const fLights = timeField("Lights out / put in bed","lightsOut",{defaultVal:"20:00",cascadeTo:["onset","intoBed"]});
+  const fLights = timeField("Lights out / put in bed","lightsOut",{cascadeTo:["onset","intoBed"]});
   /* "Got into bed" (CSD Core #1) — teen age bands only; starts equal to
      lights out and follows it until the two are set apart */
   let fIntoBed = null;
@@ -1722,12 +1735,12 @@ function entryForm(existing, presetDate){
   card.append(
     el("div",{class:"grid2"},
       fLights,
-      timeField("Fell asleep (your best guess)","onset",{defaultVal:"20:00"})
+      timeField("Fell asleep (your best guess)","onset")
     ),
     onsetBox,
     el("div",{class:"grid2",style:"margin-top:10px"},
-      timeField("Woke up for the day","wake",{defaultVal:"06:30",cascadeTo:"outOfBed"}),
-      timeField("Out of bed / out of crib","outOfBed",{defaultVal:"06:30"})
+      timeField("Woke up for the day","wake",{cascadeTo:"outOfBed"}),
+      timeField("Out of bed / out of crib","outOfBed")
     ),
     warn, preview, softBox
   );
@@ -1848,7 +1861,11 @@ function entryForm(existing, presetDate){
   );
 
   const btns = el("div",{class:"btn-row"});
-  btns.append(el("button",{class:"btn-secondary",onclick:()=>{ editing=null; renderDiary(); }},"Cancel"));
+  btns.append(el("button",{class:"btn-secondary",onclick:()=>{
+    if (JSON.stringify(e) !== snap &&
+        !confirm("Leave without saving? What you changed on this night will be lost.")) return;
+    editing=null; renderDiary();
+  }},"Cancel"));
   if (existing) btns.append(el("button",{class:"btn-danger",onclick:()=>{
       if (confirm("Delete this night?")){ delete cur().entries[existing.date]; syncMarkDirty(existing.date); saveState(); syncFlush(); editing=null; renderDiary(); $("#hdrSub").textContent=headerSub(); }
     }},"Delete"));
@@ -1889,6 +1906,9 @@ function entryForm(existing, presetDate){
   }},"Save night"));
   card.append(btns);
   refresh();
+  /* what the form looked like when it opened, so Cancel can tell whether
+     anything would be lost */
+  const snap = JSON.stringify(e);
   return card;
 }
 /* Five line-drawn faces, frown -> smile; stroke follows the text color. */
@@ -2343,13 +2363,17 @@ function buildTextReport(){
   }
   L.push("");
   L.push("NIGHT BY NIGHT");
-  L.push("  Date   LightsOut Asleep  Wake   OutBed  TST    SE   WASO Wakes Help Naps");
+  /* columns are wide enough for "11:50 PM" and "10 h 25 min", and a value
+     that still overflows keeps two spaces after it, so pasted text never
+     runs together ("6:05 AM6:25 AM") */
+  const pad=(t,n)=>{ t = String(t); return t.length >= n ? t+"  " : t.padEnd(n); };
+  const W = [7,10,10,10,10,13,6,6,6,5];
+  L.push("  "+["Date","LightsOut","Asleep","Wake","OutBed","TST","SE","WASO","Wakes","Help"].map((h,i)=>pad(h,W[i])).join("")+"Naps");
   s.rows.forEach(r=>{
     const c=r.c;
-    const pad=(t,n)=>String(t).padEnd(n);
-    L.push("  "+pad(fmtDateShort(r.e.date),7)+pad(clock(c.lo),10)+pad(clock(c.on),8)+pad(clock(c.wk),7)
-      +pad(clock(c.ob),8)+pad(dur(c.tst),7)+pad(isNaN(c.se)?"—":c.se.toFixed(0)+"%",5)
-      +pad(c.waso? c.waso+"m":"0",5)+pad(c.nAw,6)+pad(c.nHelp,5)
+    L.push("  "+pad(fmtDateShort(r.e.date),W[0])+pad(clock(c.lo),W[1])+pad(clock(c.on),W[2])+pad(clock(c.wk),W[3])
+      +pad(clock(c.ob),W[4])+pad(dur(c.tst),W[5])+pad(isNaN(c.se)?"—":c.se.toFixed(0)+"%",W[6])
+      +pad(c.waso? c.waso+"m":"0",W[7])+pad(c.nAw,W[8])+pad(c.nHelp,W[9])
       +(c.nNaps? c.nNaps+" ("+dur(c.napSleep)+")": (napStatus(r.e)==="unknown" ? "not recorded" : "0"))
       /* optional trailing details, only when recorded */
       +(r.b ? "  | into bed "+clock(r.b.ib)+", SE from getting into bed "+pct(r.b.seBed) : "")
@@ -2610,7 +2634,7 @@ function renderShare(){
   const lastLocal = state.meta.lastBackupAt ? "Last backup file: "+new Date(state.meta.lastBackupAt).toLocaleString()+". " : "";
   bk.append(el("div",{class:"hint",style:"margin:0 0 10px"},
     "The diary lives only on this device. A backup protects it if the browser's data is cleared. "+lastLocal+
-    "Backups stay in YOUR hands — a file you keep, or a file in your own Google Drive. Backups include all children on this device."));
+    "Backups stay in YOUR hands — a file you keep"+(GOOGLE_CLIENT_ID ? ", or a file in your own Google Drive" : "")+". Backups include all children on this device."));
   const fileBtns = el("div",{class:"btn-row"},
     el("button",{class:"btn-secondary",onclick:async()=>{
       const name = "sleep-diary-backup-"+isoToday()+".json";
@@ -2636,9 +2660,7 @@ function renderShare(){
       const f = ev.target.files[0]; ev.target.value="";
       if (!f) return;
       try{
-        const obj = JSON.parse(await f.text());
-        const {added,updated} = applyBackup(obj);
-        render(); toast("Restored: "+added+" added, "+updated+" updated");
+        restoreBackup(JSON.parse(await f.text()));
       }catch(err){ alert(err.message || "That file could not be read."); }
     }});
   bk.append(fileBtns, fileInput);
@@ -2657,17 +2679,16 @@ function renderShare(){
       }},"Back up to Google Drive"),
       el("button",{class:"btn-secondary",onclick:async ev=>{
         const b = ev.target; b.disabled = true;
-        try{ const {added,updated} = await driveRestore(); render(); toast("Restored: "+added+" added, "+updated+" updated"); }
+        try{ await driveRestore(); }
         catch(err){ alert(err.message); }
         b.disabled = false;
       }},"Restore from Google Drive")
     ));
     bk.append(el("div",{class:"hint",style:"margin-top:6px"},
       "Google access is limited to the one backup file this app creates — it cannot see anything else in your Drive."));
-  } else {
-    bk.append(el("div",{class:"hint",style:"margin-top:10px"},
-      "Google Drive backup is available once the clinic configures it (set GOOGLE_CLIENT_ID in the app file)."));
   }
+  /* nothing is shown when Drive backup isn't set up: that's a note for
+     whoever hosts the app (README), not for families */
   v.append(bk);
 
   const danger = el("div",{class:"card"});
@@ -2706,17 +2727,75 @@ function backupPayload(){
     children: state.children
   }, null, 1);
 }
-function applyBackup(obj){
+/* Nights in a backup whose date is already on this phone with different
+   times. Restoring them would replace what's here, so the family is asked
+   first. Returns [{child, date}] in date order. */
+function backupConflicts(obj){
+  const out = [];
+  const check = (target, entries, who)=>{
+    if (!target) return;
+    Object.values(entries||{}).forEach(e=>{
+      if (!e || !e.date || !target.entries[e.date]) return;
+      if (JSON.stringify(target.entries[e.date]) !== JSON.stringify(e)) out.push({ child: who, date: e.date });
+    });
+  };
+  if (!obj || obj.format!=="peds-sleep-diary-backup") return out;
+  if (obj.version>=2 && obj.children && typeof obj.children==="object"){
+    Object.keys(obj.children).forEach(id=>{
+      const src = obj.children[id];
+      if (src && typeof src==="object" && state.children[id])
+        check(state.children[id], src.entries, state.children[id].settings.initials || (src.settings||{}).initials || "");
+    });
+  } else if (obj && typeof obj.entries==="object"){
+    check(cur(), obj.entries, cur().settings.initials || "");
+  }
+  return out.sort((a,b)=> a.date < b.date ? -1 : 1);
+}
+/* A child slot nobody has used yet: what a new phone starts with. */
+function isPlaceholderChild(c){
+  return !Object.keys(c.entries||{}).length && !(c.settings && c.settings.initials) && !c.plan
+         && !Object.keys(c.live||{}).length;
+}
+/* Restore from a parsed backup, asking first if it would replace nights that
+   differ from what's on this phone. Used by the file and Drive restores. */
+function restoreBackup(obj){
+  const clash = backupConflicts(obj);
+  let keepExisting = false;
+  if (clash.length){
+    const list = clash.slice(0,3).map(x=> fmtDate(x.date)).join(", ") + (clash.length > 3 ? " and "+(clash.length-3)+" more" : "");
+    keepExisting = !confirm(clash.length+" night"+(clash.length===1?" in this backup is":"s in this backup are")
+      +" already on this phone, and the backup's version is different ("+list+").\n\n"
+      +"OK: use the backup's version of "+(clash.length===1?"that night":"those nights")+".\n"
+      +"Cancel: keep what's on this phone. Everything else in the backup is still restored.");
+  }
+  const r = applyBackup(obj, { keepExisting });
+  render();
+  const bits = [r.added+" added"];
+  if (r.updated) bits.push(r.updated+" replaced");
+  if (r.kept) bits.push(r.kept+" kept as they were");
+  toast("Restored: "+bits.join(", "));
+  return r;
+}
+function applyBackup(obj, opts){
+  opts = opts || {};
   if (!obj || obj.format!=="peds-sleep-diary-backup")
     throw new Error("Not a sleep diary backup file.");
-  let added=0, updated=0;
+  let added=0, updated=0, kept=0;
   const mergeEntries = (target, entries)=>{
     Object.values(entries||{}).forEach(e=>{
       if (!e || !e.date) return;
-      if (target.entries[e.date]) updated++; else added++;
+      const here = target.entries[e.date];
+      if (here){
+        if (JSON.stringify(here) === JSON.stringify(e)) return;   /* same night, nothing to do */
+        if (opts.keepExisting){ kept++; return; }
+        updated++;
+      } else added++;
       target.entries[e.date]=e;
     });
   };
+  /* a brand-new phone has one empty, unnamed child; restoring should land
+     on the restored diary, not leave the family looking at the empty one */
+  const placeholders = Object.keys(state.children).filter(id=> isPlaceholderChild(state.children[id]));
   if (obj.version>=2 && obj.children && typeof obj.children==="object"){
     Object.keys(obj.children).forEach(id=>{
       const src = obj.children[id];
@@ -2743,6 +2822,12 @@ function applyBackup(obj){
         dst.research = { participantCode: src.research.participantCode };
       mergeEntries(dst, src.entries);
     });
+    const restored = Object.keys(obj.children).filter(id=> state.children[id] && !isPlaceholderChild(state.children[id]));
+    if (restored.length){
+      placeholders.forEach(id=>{ if (!obj.children[id]) delete state.children[id]; });
+      if (!state.children[state.activeChild] || isPlaceholderChild(state.children[state.activeChild]))
+        state.activeChild = restored[0];
+    }
   } else if (typeof obj.entries==="object"){
     /* v1 backup: merge into the active child */
     mergeEntries(cur(), obj.entries);
@@ -2752,7 +2837,7 @@ function applyBackup(obj){
     throw new Error("Not a sleep diary backup file.");
   }
   saveState();
-  return {added, updated};
+  return {added, updated, kept};
 }
 
 let gisLoaded = null;
@@ -2827,7 +2912,7 @@ async function driveRestore(){
   const r = await fetch("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media",
     {headers:{Authorization:"Bearer "+token}});
   if (!r.ok) throw new Error("Could not download the backup ("+r.status+").");
-  return applyBackup(await r.json());
+  return restoreBackup(await r.json());
 }
 
 /* ============================================================
