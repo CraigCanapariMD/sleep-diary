@@ -107,24 +107,26 @@ header.app{
   position:sticky;top:0;z-index:30;
 }
 header.app h1{margin:0;font-size:19px;font-weight:800;letter-spacing:var(--brand-tracking-h1);font-family:var(--brand-font-heading)}
-header.app .sub{font-size:13.5px;opacity:.85;margin-top:2px;font-family:var(--brand-font-heading)}
+header.app .sub{font-size:14px;opacity:.85;margin-top:2px;font-family:var(--brand-font-heading)}
 main{max-width:680px;margin:0 auto;padding:14px}
 .card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--brand-radius-lg);padding:14px;margin-bottom:12px}
-.card h2{margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--color-text-muted);font-family:var(--brand-font-heading)}
+.card h2{margin:0 0 8px;font-size:14px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--color-text-muted);font-family:var(--brand-font-heading)}
 .card h2 .big{display:block;text-transform:none;letter-spacing:var(--brand-tracking-h1);color:var(--color-text);font-size:18px;margin-top:2px;font-weight:700}
 .card.tint{background:var(--brand-accent-tint);border-color:var(--brand-accent-border)}
 .card.warn{background:var(--brand-warning-tint);border-color:var(--brand-warning-border)}
-button{font-family:var(--brand-font-heading);font-size:15.5px;cursor:pointer;border:none;border-radius:var(--brand-radius);padding:11px 14px}
+button{font-family:var(--brand-font-heading);font-size:15.5px;cursor:pointer;border:none;border-radius:var(--brand-radius);padding:11px 14px;min-height:44px}
 .btn-primary{
   background:linear-gradient(180deg,var(--color-accent),var(--brand-accent-hover));
   color:var(--color-on-accent);font-weight:700;width:100%;
 }
 .btn-secondary{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-text);font-weight:600}
-.btn-ghost{background:transparent;color:var(--color-link);font-weight:700;padding:8px 10px}
-.btn-danger{background:transparent;color:var(--color-warning);font-weight:600}
+.btn-ghost{background:transparent;color:var(--color-link);font-weight:700;padding:8px 10px;min-height:44px}
+.btn-danger{background:transparent;color:var(--color-warning);font-weight:600;min-height:44px}
+/* a touch toward the text colour: plain --color-warning on the page background is 4.48:1, just under AA */
+@supports (color:color-mix(in srgb,red,blue)){.btn-danger{color:color-mix(in srgb,var(--color-warning) 85%,var(--color-text))}}
 .btn-row{display:flex;gap:8px;margin-top:10px}
 .btn-row>button{flex:1}
-label{display:block;font-size:13px;font-weight:700;color:var(--color-text-muted);margin:10px 0 4px;font-family:var(--brand-font-heading)}
+label{display:block;font-size:14.5px;font-weight:700;color:var(--color-text-muted);margin:10px 0 4px;font-family:var(--brand-font-heading)}
 input[type=date],input[type=time],input[type=number],input[type=text],select,textarea{
   font:inherit;width:100%;padding:9px 10px;border:2px solid var(--color-border);
   border-radius:var(--brand-radius);background:var(--color-bg);color:var(--color-text);
@@ -138,22 +140,28 @@ input:focus,select:focus,textarea:focus{
   box-shadow:0 0 0 3px rgba(42,125,107,0.18);
 }
 textarea{resize:vertical;min-height:54px}
+/* keyboard focus: a clear ring on every control (inputs keep their border + glow above) */
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--color-accent);outline-offset:2px}
+/* visible to screen readers only */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid2>div{min-width:0}
 .sub-item{border:1px dashed var(--color-border);border-radius:var(--brand-radius);padding:10px;margin-top:8px;background:var(--color-bg)}
 .sub-item .rm{float:right}
-.hint{font-size:13.5px;color:var(--color-text-muted);margin-top:4px}
+.hint{font-size:14.5px;color:var(--color-text-muted);margin-top:4px}
 .warnmsg{font-size:14px;color:var(--color-warning);margin-top:6px}
 /* entry list */
-.entry-row{display:flex;justify-content:space-between;align-items:center;padding:11px 4px;border-bottom:1px solid var(--color-border);cursor:pointer}
+.entry-row{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;color:var(--color-text);font-weight:400;
+  border-radius:0;padding:11px 4px;border-bottom:1px solid var(--color-border);cursor:pointer}
+.entry-row .d,.entry-row .meta{display:block}
 .entry-row:last-child{border-bottom:none}
 .entry-row .d{font-weight:700;font-family:var(--brand-font-heading);font-size:15px}
-.entry-row .meta{font-size:13.5px;color:var(--color-text-muted)}
+.entry-row .meta{font-size:14.5px;color:var(--color-text-muted)}
 .entry-row .chev{color:var(--color-text-muted)}
 .empty{padding:26px 8px;text-align:center;color:var(--color-text-muted);font-size:15px}
 /* missed-night chips */
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.chips button{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-link);font-weight:700;font-size:13.5px;padding:7px 11px;border-radius:999px}
+.chips button{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-link);font-weight:700;font-size:14.5px;padding:7px 12px;border-radius:999px;min-height:44px}
 .chips button[aria-checked="true"]{background:var(--brand-accent-tint);border:2px solid var(--color-accent);padding:6px 10px}
 /* sleep-onset context: one summary line that opens two chip rows */
 .onset-line{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;margin-top:8px;
@@ -162,7 +170,7 @@ textarea{resize:vertical;min-height:54px}
 /* "Right now" card: one big button, then each recorded time with its fixes */
 .rn-line{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:15px}
 .rn-fix{display:flex;gap:6px}
-.rn-fix button{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-link);font-weight:700;font-size:13.5px;padding:6px 10px;border-radius:999px}
+.rn-fix button{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-link);font-weight:700;font-size:14.5px;padding:6px 12px;border-radius:999px;min-height:44px}
 /* folded Setup: one line with the child's details, plus quick child switch */
 .setup-line{margin-top:0;margin-bottom:12px}
 /* stats */
@@ -171,14 +179,14 @@ textarea{resize:vertical;min-height:54px}
 .stat .v{font-size:21px;font-weight:800;line-height:1.15;font-family:var(--brand-font-heading);color:var(--brand-accent-text)}
 .stat .v .pm{font-size:12.5px;font-weight:600;color:var(--color-text-muted)}
 .stat .k{font-size:12.5px;color:var(--color-text-muted);margin-top:2px;font-family:var(--brand-font-heading)}
-table.pernight{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.pernight{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
 table.pernight th,table.pernight td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--color-border);white-space:nowrap}
 table.pernight th:first-child,table.pernight td:first-child{text-align:left}
-table.pernight th{color:var(--color-text-muted);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;font-family:var(--brand-font-heading)}
+table.pernight th{color:var(--color-text-muted);font-weight:700;font-size:12.5px;text-transform:uppercase;letter-spacing:.3px;font-family:var(--brand-font-heading)}
 .scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch}
 /* chart */
 .chart-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.legend{display:flex;gap:16px;font-size:13px;color:var(--color-text-muted);margin-top:8px;flex-wrap:wrap}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--color-text-muted);margin-top:8px;flex-wrap:wrap}
 .legend .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
 .legend .sw.night{background:var(--color-accent)}
 .legend .sw.nap{background:var(--brand-accent-border);border:1px solid var(--color-accent)}
@@ -197,7 +205,7 @@ svg.sleepchart .c-inbed{stroke:var(--brand-muted-graphic);stroke-width:3;fill:no
 /* live one-row preview of the night (entry form) */
 .night-preview{margin-top:10px}
 .night-preview svg{display:block;width:100%;height:auto;max-width:520px}
-.softnote{font-size:13.5px;color:var(--color-text);background:var(--brand-accent-tint);border:1px solid var(--brand-accent-border);
+.softnote{font-size:14.5px;color:var(--color-text);background:var(--brand-accent-tint);border:1px solid var(--brand-accent-border);
   border-radius:var(--brand-radius);padding:8px 10px;margin-top:6px}
 .softnote b{font-family:var(--brand-font-heading)}
 /* sleep-quality faces (CSD Core #8) */
@@ -299,26 +307,26 @@ pre.export{
   <div class="sub" id="hdrSub">Track your child's sleep, night by night</div>
 </header>
 <main>
-  <div id="view-diary" class="view active" role="tabpanel" aria-label="Diary"></div>
-  <div id="view-chart" class="view" role="tabpanel" aria-label="Chart"></div>
-  <div id="view-summary" class="view" role="tabpanel" aria-label="Summary"></div>
-  <div id="view-share" class="view" role="tabpanel" aria-label="Share"></div>
+  <div id="view-diary" class="view active" role="tabpanel" aria-labelledby="tab-diary"></div>
+  <div id="view-chart" class="view" role="tabpanel" aria-labelledby="tab-chart"></div>
+  <div id="view-summary" class="view" role="tabpanel" aria-labelledby="tab-summary"></div>
+  <div id="view-share" class="view" role="tabpanel" aria-labelledby="tab-share"></div>
 </main>
 <nav class="tabs" role="tablist" aria-label="Sections">
-  <button data-tab="diary" class="active" role="tab" aria-selected="true" aria-controls="view-diary">
+  <button id="tab-diary" data-tab="diary" class="active" role="tab" aria-selected="true" aria-controls="view-diary">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M5 4v13a3 3 0 0 0 3 3"/><path d="M9 9h6M9 13h6"/></svg>
     Diary</button>
-  <button data-tab="chart" role="tab" aria-selected="false" aria-controls="view-chart">
+  <button id="tab-chart" data-tab="chart" tabindex="-1" role="tab" aria-selected="false" aria-controls="view-chart">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="3" rx="1"/><rect x="6" y="11" width="14" height="3" rx="1"/><rect x="4" y="17" width="12" height="3" rx="1"/></svg>
     Chart</button>
-  <button data-tab="summary" role="tab" aria-selected="false" aria-controls="view-summary">
+  <button id="tab-summary" data-tab="summary" tabindex="-1" role="tab" aria-selected="false" aria-controls="view-summary">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-7M21 19H3"/></svg>
     Summary</button>
-  <button data-tab="share" role="tab" aria-selected="false" aria-controls="view-share">
+  <button id="tab-share" data-tab="share" tabindex="-1" role="tab" aria-selected="false" aria-controls="view-share">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
     Share</button>
 </nav>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="printReport" aria-hidden="true"></div>
 <script>
 /* DEMO BUILD — the only differences from index.html: this seed block and a
@@ -1113,6 +1121,7 @@ function switchTab(name){
     const on = x.dataset.tab === name;
     x.classList.toggle("active", on);
     x.setAttribute("aria-selected", on ? "true" : "false");
+    x.tabIndex = on ? 0 : -1;   /* one tab stop for the tab bar; arrows move within it */
   });
   document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
   $("#view-"+name).classList.add("active");
@@ -1122,6 +1131,40 @@ function switchTab(name){
 document.querySelectorAll("nav.tabs button").forEach(b=>{
   b.addEventListener("click", ()=> switchTab(b.dataset.tab));
 });
+/* tab bar keyboard: Left/Right (wrapping), Home and End, as screen-reader users expect of tabs */
+document.querySelector("nav.tabs").addEventListener("keydown", ev=>{
+  const tabs = [...document.querySelectorAll("nav.tabs button")];
+  const i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const to = {ArrowRight:(i+1)%tabs.length, ArrowLeft:(i-1+tabs.length)%tabs.length, Home:0, End:tabs.length-1}[ev.key];
+  if (to === undefined) return;
+  ev.preventDefault();
+  switchTab(tabs[to].dataset.tab); tabs[to].focus();
+});
+
+/* every visible label is tied to its field for screen readers: a label whose
+   next sibling is a field (or a row that starts with one) gets for= that
+   field. Runs after each render, so new forms are covered without each
+   builder having to make ids. */
+let fieldSeq = 0;
+function linkLabels(root){
+  root.querySelectorAll("label:not([for])").forEach(lb=>{
+    if (lb.querySelector("input,select,textarea")) return;
+    const nx = lb.nextElementSibling;
+    if (!nx) return;
+    const isField = x => x && x.matches("input,select,textarea");
+    const f = isField(nx) ? nx : (nx.tagName==="DIV" && !nx.hasAttribute("role") && isField(nx.firstElementChild) ? nx.firstElementChild : null);
+    if (!f) return;
+    if (!f.id) f.id = "fld-"+(++fieldSeq);
+    lb.htmlFor = f.id;
+  });
+}
+let linkQueued = false;
+new MutationObserver(()=>{
+  if (linkQueued) return;
+  linkQueued = true;
+  queueMicrotask(()=>{ linkQueued = false; linkLabels(document.querySelector("main")); });
+}).observe(document.querySelector("main"), {childList:true, subtree:true});
 
 function render(tab){
   if (!tab) tab = document.querySelector("nav.tabs button.active").dataset.tab;
@@ -1608,9 +1651,9 @@ function renderDiary(){
           + (c.nAw? " · "+c.nAw+" waking"+(c.nAw>1?"s":"") : "")
           + (e.naps && e.naps.length ? " · "+e.naps.length+" nap"+(e.naps.length>1?"s":"") : "")
         : "Incomplete entry";
-      list.append(el("div",{class:"entry-row",onclick:()=>{ editing=e.date; renderDiary(); }},
-        el("div",null, el("div",{class:"d"},"Night of "+fmtDate(e.date)), el("div",{class:"meta"},meta)),
-        el("div",{class:"chev"},"›")
+      list.append(el("button",{type:"button",class:"entry-row","aria-label":"Night of "+fmtDate(e.date)+". "+meta+". Open to edit.",onclick:()=>{ editing=e.date; renderDiary(); }},
+        el("span",null, el("span",{class:"d"},"Night of "+fmtDate(e.date)), el("span",{class:"meta"},meta)),
+        el("span",{class:"chev","aria-hidden":"true"},"›")
       ));
     });
   }
@@ -2239,6 +2282,7 @@ function weeklySE(s){
 const pct = x => isNaN(x) ? "—" : x.toFixed(0)+"%";
 function weeklySETable(s){
   const tbl = el("table",{class:"pernight"});
+  tbl.append(el("caption",{class:"sr-only"},"Sleep efficiency by week"));
   tbl.append(el("tr",null, ["Week","Nights", s.teen ? "SE from lights out" : "Sleep efficiency",
     s.teen ? "SE from getting into bed" : null, "Night sleep"].filter(Boolean).map(h=>el("th",null,h))));
   weeklySE(s).forEach(k=> tbl.append(el("tr",null,
@@ -2325,6 +2369,7 @@ function renderSummary(){
         (pa.bedDev>=0?"+":"")+Math.round(pa.bedDev)+" min on average"));
     if (pa.items.length){
       const tbl = el("table",{class:"pernight"});
+      tbl.append(el("caption",{class:"sr-only"},"Sleep plan checklist: how often each item was done"));
       tbl.append(el("tr",null, el("th",null,"Checklist item"), el("th",null,"Done"), el("th",null,"%")));
       pa.items.forEach(it=> tbl.append(el("tr",null,
         el("td",null,it.label), el("td",null,it.done+" / "+it.of),
@@ -2346,6 +2391,7 @@ function perNightTable(s){
   /* teen-band and quality columns appear only when the diary has them, so a
      diary without the new fields prints exactly as it did before */
   const teen = s.teen, q = s.quality.n > 0;
+  tbl.append(el("caption",{class:"sr-only"},"Night-by-night sleep times"));
   tbl.append(el("tr",null, ["Date", teen?"Into bed":null, "Lights out","Asleep","Wake","Out","TST",
     teen?"SE (lights out)":"SE", teen?"SE (into bed)":null, "WASO","Wakes","Helped","Naps", q?"Quality":null]
     .filter(Boolean).map(h=>el("th",null,h))));
