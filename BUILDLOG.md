@@ -657,6 +657,24 @@ consultant through live sharing (only nights are).
 CACHE_VERSION 2.7.3 → 2.8.0, demo and www rebuilt.
 Talking point: a gap you admit is better data than a night you guess.
 
+### 2026-12-09 — Catch-up capped at 4 nights; fixing "Right now" times (v2.8.1)
+From Craig's own use:
+- **At most 4 missing nights.** The catch-up card lists the 4 most recent
+  missing nights. Anything older is set aside automatically, so a long gap
+  never becomes a long list. Set-aside nights show as "Not recorded" in
+  Recorded nights (and can still be filled in). In the report they count
+  as "not filled in", not "don't remember": the parent never said that.
+  The "mark all older nights" button is gone.
+- **Fixing a nap.** Craig tapped "Nap started" at 11:05, came back later,
+  tapped "Nap ended", and got a 5-hour nap. The only fix was Undo, which
+  deleted the whole nap. Now:
+  - "Nap ended" asks first when a nap would be over 3 hours; Cancel opens
+    the wake-time box instead.
+  - Every recorded nap has Change (type the start and end), Undo end (the
+    nap is running again) and Remove (asks first).
+  - Lights out gets Change too.
+CACHE_VERSION 2.8.0 → 2.8.1, demo and www rebuilt.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26

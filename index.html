@@ -178,7 +178,9 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
 .onset-line .chg{color:var(--color-link);font-weight:700;white-space:nowrap}
 /* "Right now" card: one big button, then each recorded time with its fixes */
 .rn-line{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:15px}
-.rn-fix{display:flex;gap:6px}
+.rn-fix{display:flex;gap:6px;flex-wrap:wrap}
+.rn-edit{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.rn-edit>.btn-row{grid-column:1 / -1;margin-top:0}
 .rn-fix button{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-link);font-weight:700;font-size:14.5px;padding:6px 12px;border-radius:999px;min-height:44px}
 /* folded Setup: one line with the child's details, plus quick child switch */
 .setup-line{margin-top:0;margin-bottom:12px}
@@ -932,7 +934,7 @@ function computeSummary(){
       let last = rows[rows.length-1].e.date;
       if (marked.length && marked[marked.length-1] > last) last = marked[marked.length-1];
       const days = daysFrom(first, last) + 1;
-      const skipped = marked.filter(d=> d <= last).length;
+      const skipped = marked.filter(d=> d <= last && !isAutoSkip(skipMap()[d])).length;
       return { days, recorded: rows.length, skipped, blank: Math.max(0, days - rows.length - skipped) };
     })(),
     rows
@@ -1365,6 +1367,20 @@ function calendarReminder(){
 }
 const openSkipRuns = new Set();   /* folded runs of "don't remember" nights the parent opened */
 function skipMap(c){ c = c || cur(); if (!c.skipped) c.skipped = {}; return c.skipped; }
+/* Catch-up asks about the 4 most recent missing nights at most. Anything
+   older is set aside automatically ("auto:" + when), so a long gap never
+   turns into a long list. Set-aside nights count as "not filled in" in the
+   report (the parent never said "don't remember") and can still be filled in
+   from Recorded nights. */
+const MAX_MISSING = 4;
+const isAutoSkip = v => typeof v === "string" && v.startsWith("auto:");
+function setAsideOldMissing(){
+  const m = missingNights();
+  if (m.length <= MAX_MISSING) return;
+  const at = "auto:"+new Date().toISOString();
+  m.slice(0, m.length - MAX_MISSING).forEach(d=>{ skipMap()[d] = at; });
+  saveState();
+}
 function missingNights(){
   const entries = sortedEntries();
   if (!entries.length) return [];
@@ -1420,6 +1436,7 @@ function liveSummary(dr){
   if (dr.lightsOut) bits.push("lights out "+clockFromHM(dr.lightsOut));
   return bits.join(" · ");
 }
+let rnEdit = null;   /* which "Right now" time is open for typing: "nap:<i>", "nap:<i>:end" or "lo" */
 function rightNowCard(){
   const now = liveNow(), h = now.getHours(), t = hmOf(now), today = localIso(now);
   livePrune(today);
@@ -1435,10 +1452,16 @@ function rightNowCard(){
   function act(fn){ fn(); saveState(); renderDiary(); }
   const btns = [];
   if (openNap){
-    btns.push(["Nap ended", ()=> act(()=>{
-      openNap.woke = t;
-      openNap.dur = String(Math.max(1, hmElapsed(openNap.asleep, t)));
-    })]);
+    btns.push(["Nap ended", ()=>{
+      /* a nap left running (the end tap forgotten) would come out hours
+         long: check first, and offer to type the real wake time instead */
+      const mins = Math.max(1, hmElapsed(openNap.asleep, t));
+      if (mins > 180 && !confirm("This nap would be "+dur(mins)+" long (since "+clockFromHM(openNap.asleep)+").\n\n"
+          +"OK if that's right. Cancel to enter the time "+(reporter()==="teen" ? "you" : (ini||"your child"))+" actually woke up.")){
+        rnEdit = "nap:"+dNap.naps.indexOf(openNap)+":end"; renderDiary(); return;
+      }
+      act(()=>{ openNap.woke = t; openNap.dur = String(mins); });
+    }]);
   } else if (h >= 5 && h < 19 && !(dNap && dNap.lightsOut)){
     btns.push(["Nap started", ()=> act(()=>{
       liveDraft(today, true).naps.push({ asleep:t, dur:"", woke:"" });
@@ -1453,6 +1476,22 @@ function rightNowCard(){
 
   /* what has been recorded, each with a fix for a late tap */
   const lines = [];
+  /* inline editor for one recorded time (or a nap's start and end) */
+  function editor(key, fields, save){
+    const inputs = fields.map(([label, val])=> el("input",{type:"time", value:val||""}));
+    const box = el("div",{class:"rn-edit"});
+    fields.forEach(([label], i)=> box.append(el("div",null, el("label",null,label), inputs[i])));
+    box.append(el("div",{class:"btn-row"},
+      el("button",{type:"button",class:"btn-secondary",onclick:()=>{ rnEdit = null; renderDiary(); }},"Cancel"),
+      el("button",{type:"button",class:"btn-primary",onclick:()=>{
+        const vals = inputs.map(x=> x.value);
+        if (vals.some(v=> !v)){ toast("Enter a time"); return; }
+        if (save(vals) === false) return;
+        rnEdit = null; act(()=>{});
+      }},"Save")));
+    lines.push(box);
+    if (rnEdit === key) setTimeout(()=>{ const f = inputs[inputs.length-1]; f.focus(); }, 0);
+  }
   function line(label, fixes){
     const row = el("div",{class:"rn-line"}, el("span",null,"✓ "+label));
     const box = el("span",{class:"rn-fix"});
@@ -1462,17 +1501,37 @@ function rightNowCard(){
   }
   function dropEmpty(date){ const L = liveDrafts(); if (liveEmpty(L[date])) delete L[date]; }
   if (dNap) dNap.naps.forEach((n,i)=>{
-    const undo = ["Undo", ()=>{ dNap.naps.splice(i,1); dropEmpty(today); }, "Undo this nap"];
-    if (n.woke) line("Nap "+clockFromHM(n.asleep)+" to "+clockFromHM(n.woke)+" ("+n.dur+" min)", [undo]);
+    const remove = ["Remove", ()=>{
+      if (!confirm("Remove this nap ("+clockFromHM(n.asleep)+(n.woke ? " to "+clockFromHM(n.woke) : "")+")?")) return;
+      dNap.naps.splice(i,1); dropEmpty(today);
+    }, "Remove this nap"];
+    const edit = ["Change", ()=>{ rnEdit = "nap:"+i; }, "Change this nap's times"];
+    if (rnEdit === "nap:"+i || rnEdit === "nap:"+i+":end"){
+      /* a nap that is still running gets its wake time here too */
+      editor(rnEdit, [["Fell asleep at", n.asleep], ["Woke up at", n.woke || ""]], ([a, w])=>{
+        const mins = hmElapsed(a, w);
+        if (!(mins > 0 && mins < 12*60)){ toast("Check the times"); return false; }
+        n.asleep = a; n.woke = w; n.dur = String(mins);
+      });
+      return;
+    }
+    if (n.woke) line("Nap "+clockFromHM(n.asleep)+" to "+clockFromHM(n.woke)+" ("+dur(Number(n.dur))+")", [
+      edit,
+      /* undo just the end tap: the nap is running again */
+      ["Undo end", ()=>{ n.woke = ""; n.dur = ""; }, "Undo nap ended"], remove]);
     else line("Nap started "+clockFromHM(n.asleep), [
       ["−5", ()=>{ n.asleep = hmAdd(n.asleep,-5); }, "Nap started 5 minutes earlier"],
-      ["−10",()=>{ n.asleep = hmAdd(n.asleep,-10); }, "Nap started 10 minutes earlier"], undo]);
+      ["−10",()=>{ n.asleep = hmAdd(n.asleep,-10); }, "Nap started 10 minutes earlier"], edit, remove]);
   });
   /* in the morning, last night's lights out is in the "Finish" summary */
-  if (dLo && dLo.lightsOut && !finish) line("Lights out "+clockFromHM(dLo.lightsOut), [
-    ["−5", ()=>{ dLo.lightsOut = hmAdd(dLo.lightsOut,-5); }, "Lights out 5 minutes earlier"],
-    ["−10",()=>{ dLo.lightsOut = hmAdd(dLo.lightsOut,-10); }, "Lights out 10 minutes earlier"],
-    ["Undo",()=>{ delete dLo.lightsOut; delete dLo.at.lightsOut; dropEmpty(loNight); }, "Undo lights out"]]);
+  if (dLo && dLo.lightsOut && !finish){
+    if (rnEdit === "lo") editor("lo", [["Lights out at", dLo.lightsOut]], ([v])=>{ dLo.lightsOut = v; });
+    else line("Lights out "+clockFromHM(dLo.lightsOut), [
+      ["−5", ()=>{ dLo.lightsOut = hmAdd(dLo.lightsOut,-5); }, "Lights out 5 minutes earlier"],
+      ["−10",()=>{ dLo.lightsOut = hmAdd(dLo.lightsOut,-10); }, "Lights out 10 minutes earlier"],
+      ["Change",()=>{ rnEdit = "lo"; }, "Change lights out time"],
+      ["Undo",()=>{ delete dLo.lightsOut; delete dLo.at.lightsOut; dropEmpty(loNight); }, "Undo lights out"]]);
+  }
 
   if (!btns.length && !lines.length && !finish) return null;
   const card = el("div",{class:"card tint rightnow"});
@@ -1523,6 +1582,7 @@ function renderDiary(){
 
   /* back after a gap (last night and at least one more recent night have no
      entry): the catch-up list goes first (above the install and backup nudges), newest night first */
+  setAsideOldMissing();
   const missing = missingNights();
   const yesterday = addDays(isoToday(), -1);
   const welcome = !setupOpen && missing.includes(yesterday)
@@ -1677,7 +1737,7 @@ function renderDiary(){
     rowsOut.sort((a,b)=> a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.run ? -1 : 1));
     rowsOut.forEach(({date, e, run, open})=>{
       if (run){
-        const label = run.n+" nights marked “don't remember”";
+        const label = run.n+" nights not recorded";
         const span = fmtDate(run.from)+" – "+fmtDate(run.to);
         list.append(el("button",{type:"button",class:"entry-row","aria-expanded":open?"true":"false",
           onclick:()=>{ open ? openSkipRuns.delete(run.from) : openSkipRuns.add(run.from); renderDiary(); }},
@@ -1686,7 +1746,7 @@ function renderDiary(){
         return;
       }
       if (!e){
-        const meta = "Marked “don't remember” · tap to fill in";
+        const meta = (isAutoSkip(skipMap()[date]) ? "Not recorded" : "Marked “don't remember”")+" · tap to fill in";
         list.append(el("button",{type:"button",class:"entry-row","aria-label":"Night of "+fmtDate(date)+". "+meta+".",
           onclick:()=>{ editing="__new__"; newEntryDate=date; renderDiary(); }},
           el("span",null, el("span",{class:"d"},"Night of "+fmtDate(date)), el("span",{class:"meta"},meta)),
@@ -1710,11 +1770,11 @@ function renderDiary(){
 
 /* Catch-up card. Newest night first: last night is the easiest to remember.
    Each night can be filled in or marked "Don't remember", which ends the
-   asking and shows in the report as an honest gap. Only the last 7 are
-   listed; older ones can be marked all at once. */
+   asking and shows in the report as an honest gap. At most the 4 most
+   recent are listed; older ones were set aside (setAsideOldMissing). */
 function missedCard(missing, welcome){
   const recent = missing.slice().reverse();
-  const shown = recent.slice(0, 7), older = recent.slice(7);
+  const shown = recent.slice(0, MAX_MISSING);
   const n = missing.length;
   const mc = el("div",{class:"card"+(welcome?" tint":""),style:welcome?"":"margin-top:12px"});
   mc.append(el("h2",null, welcome ? "Welcome back" : "Missing nights"));
@@ -1733,15 +1793,6 @@ function missedCard(missing, welcome){
         skipMap()[d] = new Date().toISOString(); saveState(); renderDiary(); toast("Marked “don't remember”");
       }},"Don't remember")));
   });
-  if (older.length){
-    mc.append(el("button",{class:"btn-ghost",style:"margin-top:8px;padding-left:0;text-align:left",onclick:()=>{
-      if (!confirm("Mark the "+older.length+" older night"+(older.length===1?"":"s")+" (before "+fmtDate(shown[shown.length-1])+") as “don't remember”?\n\n"
-          +"You can still fill any of them in later from Recorded nights.")) return;
-      const now = new Date().toISOString();
-      older.forEach(d=>{ skipMap()[d] = now; });
-      saveState(); renderDiary(); toast("Older nights marked");
-    }}, older.length+" older night"+(older.length===1?"":"s")+": mark "+(older.length===1?"it":"all")+" “don't remember”"));
-  }
   const reminderSet = IS_NATIVE ? state.meta.reminder.enabled : !!state.meta.calAddedAt;
   if (welcome && !reminderSet)
     mc.append(el("button",{class:"btn-ghost",style:"margin-top:4px;padding-left:0;text-align:left",onclick:()=>{
