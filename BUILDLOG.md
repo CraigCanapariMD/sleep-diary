@@ -677,6 +677,14 @@ From Craig's own use:
 - **Simpler Diary screen.** At most one nudge at a time (none while
   "Welcome back" shows; then install; then backup). "+ Add last night"
   now sits above a clinician plan card.
+- **Calendar reminder starts tomorrow** (shipped separately as v2.8.2: #19 merged before this commit). Craig saw the Apple event start
+  on Dec 1 (the fixed date in the static files). The calendar file is now
+  made on the phone, starting tomorrow. iPhone simulator (iOS 26.5): Safari
+  and the Home Screen app both showed iOS's Add to Calendar sheet with
+  "Thursday, Dec 10", daily repeat, alert at the event time. The static
+  `reminders/` files and their build step are removed. iOS's sheet does not
+  offer a choice of calendar (it uses the main one); the hint now says how
+  to move the event afterward. Not checked: a phone with several calendars.
 - **One word for gaps.** On screen, every gap says "Not recorded"; the
   report still tells "don't remember" apart from "not filled in".
 - **Plain language (aimed at 8th grade).** Rewrote parent-facing text in
