@@ -65,3 +65,41 @@ test("a new untimed waking still needs its time", () => {
   assert.match(app.toasts.at(-1), /A waking needs the time/);
   assert.equal(app.state.children.c1.entries["2026-12-07"].awakenings.length, 0);
 });
+
+/* a new night for Dec 8 with "Right now" times recorded that evening */
+function withLive() {
+  const app = loadApp();
+  app.setNow("2026-12-09T08:00:00");
+  app.fresh([night("2026-12-06", { lightsOut: "19:45", onset: "20:15" })]);
+  app.state.children.c1.live = { "2026-12-08": { lightsOut: "20:05", naps: [{ asleep: "13:00", woke: "14:30", dur: "90" }],
+    at: { lightsOut: "2026-12-09T01:05:00.000Z" } } };
+  const form = app.fn("entryForm")(null, "2026-12-08");
+  return { app, form, date: form.querySelector("input[type='date']") };
+}
+
+test("Right now times fill in a new night", () => {
+  const { app, form } = withLive();
+  form.button("Save night").click();
+  const e = app.state.children.c1.entries["2026-12-08"];
+  assert.equal(e.lightsOut, "20:05"); assert.equal(e.naps.length, 1); assert.ok(e.live.lightsOut);
+  assert.equal(app.state.children.c1.live["2026-12-08"], undefined, "the draft became the night");
+});
+
+test("changing the date leaves the Right now times with their own night", () => {
+  const { app, form, date } = withLive();
+  input(date, "2026-12-07");
+  form.button("Save night").click();
+  const e = app.state.children.c1.entries["2026-12-07"];
+  assert.equal(e.lightsOut, "19:45", "back to the last night's time");
+  assert.equal(e.naps.length, 0); assert.equal(e.live, undefined);
+  assert.equal(app.state.children.c1.live["2026-12-08"].lightsOut, "20:05", "draft kept for Dec 8");
+  assert.match(form.textContent, /stay with the night of .*Dec 8/);
+});
+
+test("changing the date back puts the Right now times back", () => {
+  const { app, form, date } = withLive();
+  input(date, "2026-12-07"); input(date, "2026-12-08");
+  form.button("Save night").click();
+  const e = app.state.children.c1.entries["2026-12-08"];
+  assert.equal(e.lightsOut, "20:05"); assert.equal(e.naps.length, 1); assert.ok(e.live.lightsOut);
+});

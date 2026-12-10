@@ -845,6 +845,30 @@ Tests first; all of the review's todo tests now pass (45 tests, 0 todo).
 The synthetic example backup restores whole (21 nights, 0 left out).
 CACHE_VERSION 2.9.3 → 2.9.4, package.json 2.9.4, demo and www rebuilt.
 
+### 2026-12-09 (latest) — Date change in a new night; CSV formulas (v2.9.5)
+
+Steps E and F of the v2.9.1 review (P0-3, P1-S1).
+
+1. **Changing the date of a new night leaves the "Right now" times with
+   their own night.** The form used to keep them under the new date, save
+   them there and delete the draft, so they ended up on the wrong night.
+   Now they come off the form (times go back to the last night's, the
+   recorded naps are removed, the "recorded at the time" mark goes), the
+   draft stays saved for its night, and the hint says: "The times you
+   recorded with Right now (lights out 8:05 PM, 1 nap) stay with the night
+   of Tue, Dec 8. Change the date back to use them." Changing the date back
+   puts them back. A time the parent typed over stays as typed.
+2. **CSV cells can't run as spreadsheet formulas.** Text starting with
+   = + - @, a tab or a return (a note like "=HYPERLINK(...)") gets a leading
+   ' in both CSV exports. Plain numbers, negative ones included, are left
+   alone, so REDCap imports are unchanged; the research CSV has no notes or
+   initials, so in practice only the participant code could be affected.
+
+Tests: 52 pass (3 form tests for the date change, 4 CSV tests). Checked
+against main: the date-change test's scenario put Dec 8's lights out on
+Dec 7 and lost the draft there. CACHE_VERSION 2.9.4 → 2.9.5, package.json
+2.9.5, demo and www rebuilt.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26

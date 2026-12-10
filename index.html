@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-lwFT/tJtfCXAL465f2uKnI7ushYUGuJkvlFqstad7yc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wIWKya2gPfCFA4OIO8AxDD+bKEoJGAdTp9GGJCaC44Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1977,14 +1977,14 @@ function entryForm(existing, presetDate){
      marks them so the report can count bedtimes recorded at the time */
   const liveDate = e.date;
   const live = existing ? null : liveDraft(liveDate, false);
-  const liveBits = [];
+  const liveBits = [], liveKeys = [];
   if (live && live.lightsOut){
-    e.lightsOut = live.lightsOut;
+    e.lightsOut = live.lightsOut; liveKeys.push("lightsOut");
     e.live = { lightsOut: (live.at && live.at.lightsOut) || true };
-    if (teenBand && !e.intoBed) e.intoBed = live.lightsOut;
+    if (teenBand && !e.intoBed){ e.intoBed = live.lightsOut; liveKeys.push("intoBed"); }
     /* the carried-over "fell asleep" can't come before tonight's lights out */
     const prevOn = prev && prev.onset;
-    if (!prevOn || mfn(prevOn) < mfn(live.lightsOut)) e.onset = live.lightsOut;
+    if (!prevOn || mfn(prevOn) < mfn(live.lightsOut)){ e.onset = live.lightsOut; liveKeys.push("onset"); }
     liveBits.push("lights out "+clockFromHM(live.lightsOut));
   }
   const liveNaps = live ? (live.naps||[]).filter(n=> n.asleep) : [];
@@ -1992,6 +1992,33 @@ function entryForm(existing, presetDate){
     e.naps = liveNaps.map(n=> ({ asleep:n.asleep, dur:n.dur||"", woke:n.woke||"" }));
     e.live = Object.assign(e.live||{}, { naps: liveNaps.length });
     liveBits.push(liveNaps.length+" nap"+(liveNaps.length>1?"s":""));
+  }
+  const liveNapObjs = new Set(e.naps);
+  /* Changing the date of a new night moves it off the night the "Right
+     now" times belong to: they come off this form (and stay saved for their
+     own night) and go back on if the date is changed back. A time the
+     parent typed over is theirs and stays. */
+  let liveOn = liveBits.length > 0, liveSnap = null;
+  function setLive(on){
+    if (on === liveOn || !liveBits.length) return;
+    liveOn = on;
+    if (!on) liveSnap = { vals:{}, live:e.live };
+    liveKeys.forEach(k=>{
+      if (touched.has(k)) return;
+      if (!on) liveSnap.vals[k] = e[k];
+      e[k] = on ? liveSnap.vals[k] : ((prev && prev[k]) || "");
+      if (inputs[k]) inputs[k].value = e[k] || "";
+    });
+    if (on){
+      e.naps = [...liveNapObjs].concat(e.naps.filter(n=> !liveNapObjs.has(n)));
+      if (liveSnap.live) e.live = liveSnap.live;
+    } else {
+      e.naps = e.naps.filter(n=> !liveNapObjs.has(n));
+      delete e.live;
+    }
+    redrawNaps();
+    liveHint.textContent = on ? liveHintText
+      : "The times you recorded with Right now ("+liveBits.join(", ")+") stay with the night of "+fmtDate(liveDate)+". Change the date back to use them.";
   }
   const liveOpenNap = liveNaps.find(n=> !n.woke);
   const inputs = {};
@@ -2051,11 +2078,12 @@ function entryForm(existing, presetDate){
 
   card.append(
     el("label",null,"Date (the evening the night began)"),
-    el("input",{type:"date", value:e.date, oninput:ev=>{ e.date=ev.target.value; $("#fDateLabel").textContent = e.date ? fmtDate(e.date) : ""; drawPlanStrip(); if (e.date) refresh(); }}));
+    el("input",{type:"date", value:e.date, oninput:ev=>{ e.date=ev.target.value; $("#fDateLabel").textContent = e.date ? fmtDate(e.date) : ""; setLive(e.date === liveDate); drawPlanStrip(); if (e.date) refresh(); }}));
   /* DOM append() coerces null to the string "null" — only add the hint when it exists */
-  if (liveBits.length)
-    card.append(el("div",{class:"hint"},"Filled in from what you recorded at the time: "+liveBits.join(", ")+"."
-      + (prev ? " Other times start from your last entry ("+fmtDate(prev.date)+")." : "")));
+  const liveHintText = "Filled in from what you recorded at the time: "+liveBits.join(", ")+"."
+      + (prev ? " Other times start from your last entry ("+fmtDate(prev.date)+")." : "");
+  const liveHint = el("div",{class:"hint"}, liveHintText);
+  if (liveBits.length) card.append(liveHint);
   else if (prev) card.append(el("div",{class:"hint"},"Times are copied from your last night ("+fmtDate(prev.date)+"). Change what was different."));
   else if (!existing) card.append(el("div",{class:"hint"},"Enter the times for this night. Your best guess is fine."));
 
@@ -2348,12 +2376,12 @@ function entryForm(existing, presetDate){
     if (existing) e.editedAt = nowIso; else e.loggedAt = nowIso;
     /* a recorded lights out the parent then changed no longer counts as
        recorded at the time; editing anything else keeps the mark */
-    const loAtTime = existing ? existing.lightsOut : (live && live.lightsOut);
+    const loAtTime = existing ? existing.lightsOut : (liveOn && live && live.lightsOut);
     if (e.live && e.lightsOut !== loAtTime) delete e.live.lightsOut;
     if (e.live && !Object.keys(e.live).length) delete e.live;
     cur().entries[e.date] = e;
     delete skipMap()[e.date];   /* remembered after all */
-    if (live) delete liveDrafts()[liveDate];   /* the draft is now this night */
+    if (live && liveOn) delete liveDrafts()[liveDate];   /* the draft is now this night */
     saveState(); editing=null; renderDiary(); $("#hdrSub").textContent=headerSub();
     toast("Night saved");
   }},"Save night"));
@@ -2867,13 +2895,22 @@ function phase1Cols(e, c){
            ONSET_WITH[e.onsetWith] ? e.onsetWith : "", ONSET_PLACE[e.onsetPlace] ? e.onsetPlace : "",
            (ONSET_WITH[e.onsetWith] || ONSET_PLACE[e.onsetPlace]) ? (e.onsetCarried ? 1 : 0) : "" ];
 }
+/* One CSV cell. Text that a spreadsheet would run as a formula (starting
+   with = + - @, a tab or a return: a note like "=HYPERLINK(...)") gets a
+   leading ' so it shows as text when clinic staff open the file. Plain
+   numbers, negative ones included, are left alone for REDCap. */
+function csvCell(x){
+  x = (x==null ? "" : String(x));
+  if (/^[=+\-@\t\r]/.test(x) && !/^-?\d+(\.\d+)?$/.test(x)) x = "'"+x;
+  return /[",\n\r]/.test(x) ? '"'+x.replace(/"/g,'""')+'"' : x;
+}
 function buildCSV(){
   const rows = sortedEntries();
   const head = ["child_initials","date","lights_out","sleep_onset","final_wake","out_of_bed",
     "sol_min","tst_min","tib_min","se_pct","waso_min","n_awakenings","n_parent_interventions",
     "awakenings_detail","n_naps","nap_sleep_min","naps_detail",
     "got_into_bed","tib_from_bed_min","se_from_bed_pct","sleep_quality","logged_at","logged_lag_days","reported_by","nap_status","onset_parent","onset_place","onset_carried","notes"];
-  const esc = x => { x = (x==null?"":String(x)); return /[",\n]/.test(x) ? '"'+x.replace(/"/g,'""')+'"' : x; };
+  const esc = csvCell;
   const out = [head.join(",")];
   const who = cur().settings.initials || "";
   rows.forEach(e=>{
@@ -2902,7 +2939,7 @@ function buildResearchCSV(){
     "lights_out","sleep_onset","final_wake","out_of_bed","sol_min","tst_min","tib_min","se_pct",
     "waso_min","n_awakenings","n_parent_interventions","awakenings_detail","n_naps","nap_sleep_min","naps_detail",
     "got_into_bed","tib_from_bed_min","se_from_bed_pct","sleep_quality","logged_at","logged_lag_days","reported_by","nap_status","onset_parent","onset_place","onset_carried"];
-  const esc = x => { x = (x==null?"":String(x)); return /[",\n]/.test(x) ? '"'+x.replace(/"/g,'""')+'"' : x; };
+  const esc = csvCell;
   const out = [head.join(",")];
   if (!rows.length) return out.join("\n");
   const first = rows[0].date;
