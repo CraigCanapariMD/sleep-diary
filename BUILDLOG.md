@@ -869,6 +869,44 @@ against main: the date-change test's scenario put Dec 8's lights out on
 Dec 7 and lost the draft there. CACHE_VERSION 2.9.4 → 2.9.5, package.json
 2.9.5, demo and www rebuilt.
 
+### 2026-12-09 (last) — Pilot polish: the remaining review items (v2.9.6)
+
+The items left from the v2.9.1 review, as agreed with Craig.
+
+1. **Regularity score and unanswered nap days** (P1-9). The daytime of a
+   day whose nap question went unanswered is left out of the SRI
+   comparison instead of being read as awake. Nights are still compared.
+   Example: three identical days, naps on days 1 and 3, day 2 unanswered:
+   87.5 before, 100 now. A day answered "no nap" still counts as awake.
+   No change for diaries with every nap day answered (synthetic: 86.70).
+2. **Mean times either side of noon** (P1-6): already right since v2.9.3
+   (wake times count forward from lights out); a test proves 11:50 AM and
+   12:10 PM average to 12:00 PM. No app change.
+3. **A half-typed Change box survives a tab switch** (P1-2), like the
+   night form. Save, Cancel or Remove clears it.
+4. **What Save night says is missing stays under the row**, in the warning
+   colour, until the row is complete (UX3); it used to be only a toast.
+5. **"Remove this nap?" / "Remove this waking?"** is asked only when the
+   row has something in it (UX5).
+6. **The nap heading names the day**: "Naps on Tue, Dec 8, before bedtime"
+   with "A nap the next morning goes with the next night." It follows a
+   date change (UX4). Storage unchanged.
+7. **Clickjacking guard** (P2-S3). Shown inside another site's frame, the
+   app shows only "The sleep diary only works in its own window." and an
+   "Open the sleep diary" button, and loads no data. Nothing in the
+   workspace frames it.
+8. **Daylight saving** is documented (README data dictionary, report
+   definitions): durations can be off by an hour on the two nights a year
+   the clocks change.
+
+Not changed, by decision: incomplete nights (UX2, to raise with Dr.
+Garay), finding an old night (UX6), one main button per screen (UX7) and
+the Summary layout (UX8) until after the pilot; "Lights out / put in bed"
+stays (UX9). Pilot tag waits for the freeze date.
+
+Tests: 60 pass. CACHE_VERSION 2.9.5 → 2.9.6, package.json 2.9.6, demo and
+www rebuilt.
+
 ## Other tboughts
 
 Two compelling articles in NYT on 7/12/26

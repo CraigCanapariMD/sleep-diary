@@ -1,6 +1,6 @@
 {
   "name": "pediatric-sleep-diary",
-  "version": "2.9.5",
+  "version": "2.9.6",
   "description": "Privacy-first pediatric sleep diary: installable web app (PWA) plus Capacitor iOS/Android shell. All data stays on the parent's device.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "author": "Craig Canapari, MD",

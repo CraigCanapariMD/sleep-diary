@@ -103,3 +103,44 @@ test("changing the date back puts the Right now times back", () => {
   const e = app.state.children.c1.entries["2026-12-08"];
   assert.equal(e.lightsOut, "20:05"); assert.equal(e.naps.length, 1); assert.ok(e.live.lightsOut);
 });
+
+test("what Save night says is missing stays under the row until it's fixed", () => {
+  const app = loadApp();
+  app.setNow("2026-12-09T08:00:00");
+  app.fresh([night("2026-12-07")]);
+  const form = app.fn("entryForm")(null, "2026-12-08");
+  form.button(/^\+ Add a( different)? nap$/).click();
+  input(form.querySelector("[data-nap] input"), "14:13");
+  form.button("Save night").click();
+  const msg = () => form.querySelector("[data-nap] .row-check");
+  assert.match(msg().textContent, /needs when it ended/);
+  assert.ok(msg().classList.contains("warnmsg"));
+  input(form.querySelectorAll("[data-nap] input")[1], "15:00");
+  assert.match(msg().textContent, /^✓ Nap 2:13 PM to 3:00 PM/);
+  assert.ok(!msg().classList.contains("warnmsg"));
+});
+
+test("removing a row with times in it asks first; an empty one doesn't", () => {
+  const app = loadApp();
+  app.fresh([night("2026-12-07", { naps: [{ asleep: "13:00", woke: "14:00", dur: "60" }] })]);
+  const form = app.fn("entryForm")(app.state.children.c1.entries["2026-12-07"], null);
+  app.answerConfirm(false);
+  form.querySelector("[data-nap] button").click();
+  assert.equal(form.querySelectorAll("[data-nap]").length, 1, "kept after No");
+  assert.match(app.confirms.at(-1), /Remove this nap\?/);
+  const asked = app.confirms.length;
+  form.button("+ Add a waking").click();
+  form.querySelector("[data-aw] button").click();
+  assert.equal(form.querySelectorAll("[data-aw]").length, 0);
+  assert.equal(app.confirms.length, asked, "no question for an empty row");
+});
+
+test("the nap heading names the day, and follows a date change", () => {
+  const app = loadApp();
+  app.setNow("2026-12-09T08:00:00");
+  app.fresh([night("2026-12-07")]);
+  const form = app.fn("entryForm")(null, "2026-12-08");
+  assert.match(form.textContent, /Naps on .*Dec 8, before bedtime/);
+  input(form.querySelector("input[type='date']"), "2026-12-05");
+  assert.match(form.textContent, /Naps on .*Dec 5, before bedtime/);
+});

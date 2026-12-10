@@ -165,6 +165,13 @@ a REDCap-ready CSV (repeat instances keyed to study day; no initials, no
 notes). See [the REDCap spec](docs/specs/redcap-research-backend.md) for the
 planned direct-submission Phase B.
 
+
+Durations are worked out from the clock times entered, without the time
+zone, so on the two nights a year the clocks change (daylight saving) a
+night's durations can be off by an hour. The times themselves are as
+entered. The Sleep Regularity Index leaves out the daytime of any day where
+the nap question went unanswered, rather than counting it as awake.
+
 ## Recommended sleep duration reference values (hours per 24 h, by age)
 
 | Age group | Recommended | Source |

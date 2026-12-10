@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-FWLvf+z6FdX45B7SnjSMl4FD/hfN7/iwxFSWoI1hEIA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-mwShrzal7M2r9fEUNHCDbqT7oeTVUiAMaZfFOIxztQk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -187,6 +187,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
 .rn-line{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:15px}
 .rn-fix{display:flex;gap:6px;flex-wrap:wrap}
 .row-check{color:var(--color-text)}
+.row-check.warnmsg{color:var(--color-warning)}
 .rn-edit{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 .rn-edit>.btn-row{grid-column:1 / -1;margin-top:0}
 .rn-fix button{background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-link);font-weight:700;font-size:14.5px;padding:6px 12px;border-radius:999px;min-height:44px}
@@ -437,6 +438,12 @@ const IS_NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
 /* ?print — headless/report mode: build the physician report before the load
    event so Print-to-PDF (interactive or automated) captures it. */
 const PRINT_MODE = /[?&]print\b/.test(location.search);
+/* Clickjacking guard. GitHub Pages can't send the header that stops other
+   sites showing this page inside their own (frame-ancestors can't be set
+   from a <meta> tag), so the script checks for itself: shown inside another
+   page, it offers only a link to open the diary on its own and never loads
+   the family's data. */
+const FRAMED = (()=>{ try { return window.top !== window.self; } catch(e){ return true; } })();
 function capPlugin(name){
   return (IS_NATIVE && CAP.Plugins && CAP.Plugins[name]) ? CAP.Plugins[name] : null;
 }
@@ -596,7 +603,7 @@ document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState
    saves, pick up its copy so this one doesn't save over it later. An open
    night form keeps what was typed; its Save lands on the newer copy. */
 window.addEventListener("storage", ev=>{
-  if (ev.key !== STORE_KEY || !ev.newValue || dataTooNew) return;
+  if (ev.key !== STORE_KEY || !ev.newValue || dataTooNew || !state) return;
   let next; try { next = JSON.parse(ev.newValue); } catch(e){ return; }
   if (!next || typeof next !== "object") return;
   clearTimeout(saveTimer); saveTimer = null;
@@ -1153,12 +1160,32 @@ function computeSRI(){
     if (!v) return;
     for (let i=Math.max(0, Math.floor(x.a/EPOCH)); i<Math.min(NEP, Math.ceil(x.b/EPOCH)); i++) v[i] = 1;
   }));
+  /* A day whose nap question went unanswered: nobody knows if the child
+     napped, so its daytime is left out of the comparison rather than read
+     as awake (which would count a skipped nap that probably didn't happen).
+     Its afternoon is the start of its own row (noon to lights out); its
+     morning is the end of the row before (out of bed to noon). Nights are
+     still compared. */
+  const blank = (v, a, b)=>{
+    if (!v) return;
+    for (let i=Math.max(0, Math.floor(a/EPOCH)); i<Math.min(NEP, Math.ceil(b/EPOCH)); i++) v[i] = null;
+  };
+  sortedEntries().forEach(e=>{
+    if (napStatus(e) !== "unknown") return;
+    const c = computeNight(e);
+    if (byDate[e.date] && c.valid) blank(byDate[e.date], 0, c.lo);
+    const pe = cur().entries[addDays(e.date, -1)], pc = pe && computeNight(pe);
+    if (pc && pc.valid) blank(byDate[pe.date], pc.ob, 1440);
+  });
   let same=0, total=0;
   Object.keys(byDate).forEach(d=>{
     const nx = byDate[addDays(d,1)];
     if (!nx) return;
-    const cur = byDate[d];
-    for (let i=0;i<NEP;i++){ if (cur[i]===nx[i]) same++; total++; }
+    const v = byDate[d];
+    for (let i=0;i<NEP;i++){
+      if (v[i] === null || nx[i] === null) continue;
+      if (v[i]===nx[i]) same++; total++;
+    }
   });
   if (!total) return null;
   return -100 + 200*(same/total);
@@ -1638,6 +1665,7 @@ function liveSummary(dr){
   return bits.join(" · ");
 }
 let rnEdit = null;   /* which "Right now" line has its Change box open: "nap:<i>" or "lo" */
+let rnTyped = null;  /* what was typed in that box so far, kept through a tab switch: { key, vals } */
 function rightNowCard(){
   const now = liveNow(), h = now.getHours(), t = hmOf(now), today = localIso(now);
   livePrune(today);
@@ -1683,24 +1711,27 @@ function rightNowCard(){
   function dropEmpty(date){ const L = liveDrafts(); if (liveEmpty(L[date])) delete L[date]; }
   function line(label, key, aria, note){
     const row = el("div",{class:"rn-line"}, el("span",null,"✓ "+label),
-      el("span",{class:"rn-fix"}, el("button",{type:"button","aria-label":aria,onclick:()=>{ rnEdit = key; renderDiary(); }},"✎ Change")));
+      el("span",{class:"rn-fix"}, el("button",{type:"button","aria-label":aria,onclick:()=>{ rnEdit = key; rnTyped = null; renderDiary(); }},"✎ Change")));
     lines.push(row);
     if (note) lines.push(el("div",{class:"hint",style:"margin-top:4px"},note));
   }
   /* the open "Change" box: time fields, Save, Cancel, and Remove (asks first) */
   function editor(fields, save, removeAsk, remove){
-    const inputs = fields.map(([, val])=> el("input",{type:"time", value:val||""}));
+    /* a box left half-typed (the parent looked at another tab) comes back as typed */
+    const kept = rnTyped && rnTyped.key === rnEdit ? rnTyped.vals : null;
+    const inputs = fields.map(([, val], i)=> el("input",{type:"time", value:(kept ? kept[i] : val)||"",
+      oninput:()=>{ rnTyped = { key: rnEdit, vals: inputs.map(x=> x.value) }; }}));
     const box = el("div",{class:"rn-edit"});
     fields.forEach(([label], i)=> box.append(el("div",null, el("label",null,label), inputs[i])));
     box.append(el("div",{class:"btn-row"},
-      el("button",{type:"button",class:"btn-secondary",onclick:()=>{ rnEdit = null; renderDiary(); }},"Cancel"),
+      el("button",{type:"button",class:"btn-secondary",onclick:()=>{ rnEdit = null; rnTyped = null; renderDiary(); }},"Cancel"),
       el("button",{type:"button",class:"btn-primary",onclick:()=>{
         if (save(inputs.map(x=> x.value)) === false) return;
-        rnEdit = null; act(()=>{});
+        rnEdit = null; rnTyped = null; act(()=>{});
       }},"Save")),
       el("button",{type:"button",class:"btn-danger",style:"grid-column:1 / -1;justify-self:start;padding-left:0",onclick:()=>{
         if (!confirm(removeAsk)) return;
-        remove(); rnEdit = null; act(()=>{});
+        remove(); rnEdit = null; rnTyped = null; act(()=>{});
       }},"Remove"));
     lines.push(box);
     setTimeout(()=> inputs[inputs.length-1].focus(), 0);
@@ -2061,6 +2092,7 @@ function entryForm(existing, presetDate){
     liveBits.push(liveNaps.length+" nap"+(liveNaps.length>1?"s":""));
   }
   const liveNapObjs = new Set(e.naps);
+  let napLabel = null;   /* the naps heading, which names the day */
   /* Changing the date of a new night moves it off the night the "Right
      now" times belong to: they come off this form (and stay saved for their
      own night) and go back on if the date is changed back. A time the
@@ -2145,7 +2177,7 @@ function entryForm(existing, presetDate){
 
   card.append(
     el("label",null,"Date (the evening the night began)"),
-    el("input",{type:"date", value:e.date, oninput:ev=>{ e.date=ev.target.value; $("#fDateLabel").textContent = e.date ? fmtDate(e.date) : ""; setLive(e.date === liveDate); drawPlanStrip(); if (e.date) refresh(); }}));
+    el("input",{type:"date", value:e.date, oninput:ev=>{ e.date=ev.target.value; $("#fDateLabel").textContent = e.date ? fmtDate(e.date) : ""; setLive(e.date === liveDate); if (napLabel) napLabel.textContent = napLabelText(); drawPlanStrip(); if (e.date) refresh(); }}));
   /* DOM append() coerces null to the string "null" — only add the hint when it exists */
   const liveHintText = "Filled in from what you recorded at the time: "+liveBits.join(", ")+"."
       + (prev ? " Other times start from your last entry ("+fmtDate(prev.date)+")." : "");
@@ -2250,9 +2282,13 @@ function entryForm(existing, presetDate){
   function awRow(a, idx){
     const check = el("div",{class:"hint row-check"});
     function showCheck(){
+      const done = awDone(a);
+      if (done) rowMsg.delete(a);
+      check.className = "hint row-check" + (!done && rowMsg.has(a) ? " warnmsg" : "");
       check.textContent = a.time && a.dur !== "" && a.dur != null
         ? "✓ Woke at "+clockFromHM(a.time)+", awake "+dur(Number(a.dur))
-        : (oldUntimed.has(a) && Number(a.dur) > 0 ? "✓ Awake "+dur(Number(a.dur))+" (time not recorded)" : "");
+        : (oldUntimed.has(a) && Number(a.dur) > 0 ? "✓ Awake "+dur(Number(a.dur))+" (time not recorded)"
+        : (rowMsg.get(a) || ""));
     }
     showCheck();
     /* who helped is a parent's question: not asked when the teen fills it in */
@@ -2261,7 +2297,9 @@ function entryForm(existing, presetDate){
       el("select",{onchange:ev=>a.help=ev.target.value},
         helpChoices(a.help).map(k=> el("option",{value:k, ...(a.help===k?{selected:""}:{})}, HELP_LABELS[k])))];
     return el("div",{class:"sub-item","data-aw":idx},
-      el("button",{class:"btn-danger rm",onclick:()=>{ e.awakenings.splice(idx,1); redrawAw(); refresh(); }},"Remove"),
+      el("button",{class:"btn-danger rm",onclick:()=>{
+        if ((a.time || (a.dur !== "" && a.dur != null)) && !confirm("Remove this waking?")) return;
+        e.awakenings.splice(idx,1); redrawAw(); refresh(); }},"Remove"),
       el("div",{class:"grid2"},
         el("div",null, el("label",null,"Woke at"),
           el("input",{type:"time",value:a.time||"",oninput:ev=>{ a.time=ev.target.value; showCheck(); refresh(); }})),
@@ -2274,6 +2312,9 @@ function entryForm(existing, presetDate){
   /* nights saved before v2.9.1 could have a waking with minutes but no
      clock time. Editing such a night keeps it as it was rather than asking
      for a time nobody can remember now. */
+  /* what Save night said is missing from a row: stays under the row until
+     the row is complete, not just in a passing toast */
+  const rowMsg = new WeakMap();
   const oldUntimed = new WeakSet(existing ? e.awakenings.filter(a=> !a.time && Number(a.dur) > 0) : []);
   const awDone = a=> (a.time && a.dur !== "" && a.dur != null) || (oldUntimed.has(a) && !a.time && Number(a.dur) > 0);
   function redrawAw(){
@@ -2297,9 +2338,12 @@ function entryForm(existing, presetDate){
   function napRow(n, idx){
     const check = el("div",{class:"hint row-check"});
     function showCheck(){
-      if (napOk(n)) check.textContent = "✓ Nap "+clockFromHM(n.asleep)+" to "+clockFromHM(n.woke)+" ("+dur(Number(n.dur))+")";
+      const ok = napOk(n);
+      if (ok) rowMsg.delete(n);
+      check.className = "hint row-check" + (!ok && (rowMsg.has(n) || (n.asleep && n.woke)) ? " warnmsg" : "");
+      if (ok) check.textContent = "✓ Nap "+clockFromHM(n.asleep)+" to "+clockFromHM(n.woke)+" ("+dur(Number(n.dur))+")";
       else if (n.asleep && n.woke) check.textContent = "Check the times: the nap can't end before it starts.";
-      else check.textContent = "";
+      else check.textContent = rowMsg.get(n) || "";
     }
     function setTimes(){
       n.dur = napOk(n) ? String(hmElapsed(n.asleep, n.woke)) : "";
@@ -2307,7 +2351,9 @@ function entryForm(existing, presetDate){
     }
     showCheck();
     return el("div",{class:"sub-item","data-nap":idx},
-      el("button",{class:"btn-danger rm",onclick:()=>{ e.naps.splice(idx,1); redrawNaps(); refresh(); }},"Remove"),
+      el("button",{class:"btn-danger rm",onclick:()=>{
+        if ((n.asleep || n.woke) && !confirm("Remove this nap?")) return;
+        e.naps.splice(idx,1); redrawNaps(); refresh(); }},"Remove"),
       el("div",{class:"grid2"},
         el("div",null, el("label",null,"Fell asleep at"),
           el("input",{type:"time",value:n.asleep||"",oninput:ev=>{ n.asleep=ev.target.value; setTimes(); }})),
@@ -2346,8 +2392,14 @@ function entryForm(existing, presetDate){
       napChips.append(el("button",{type:"button",onclick:()=>{ e.noNap = true; redrawNaps(); }},"No nap that day"));
   }
   redrawNaps();
+  /* naps are stored with the day they happened: the naps for this night's
+     entry are the ones earlier that same day. A nap the next morning goes
+     with the next night. */
+  const napLabelText = ()=> "Naps on "+(e.date ? fmtDate(e.date) : "that day")+", before bedtime";
+  napLabel = el("label",{style:"margin-top:14px"}, napLabelText());
   card.append(
-    el("label",{style:"margin-top:14px"},"Naps that day (before this bedtime)"),
+    napLabel,
+    el("div",{class:"hint"},"A nap the next morning goes with the next night."),
     ...(liveOpenNap ? [el("div",{class:"hint"},"The nap that started at "+clockFromHM(liveOpenNap.asleep)+" has no end time. Add when it ended.")] : []),
     napBox, napChips,
     el("button",{class:"btn-ghost",onclick:()=>{ e.naps.push({asleep:"",dur:"",woke:""}); delete e.noNap; redrawNaps(); }},
@@ -2380,7 +2432,8 @@ function entryForm(existing, presetDate){
     el("textarea",{oninput:ev=>e.notes=ev.target.value}, e.notes||"")
   );
 
-  function needsFix(sel, msg){
+  function needsFix(sel, msg, item){
+    if (item){ rowMsg.set(item, msg); e.awakenings.includes(item) ? redrawAw() : redrawNaps(); }
     const row = card.querySelector(sel);
     if (row){
       row.scrollIntoView({block:"center"});
@@ -2417,7 +2470,7 @@ function entryForm(existing, presetDate){
       const a = e.awakenings[awBad];
       return needsFix("[data-aw='"+awBad+"']", a.time
         ? "The waking at "+clockFromHM(a.time)+" needs how many minutes they were awake. Fill it in or tap Remove."
-        : "A waking needs the time "+(reporter()==="teen" ? "you" : "they")+" woke. Fill it in or tap Remove.");
+        : "A waking needs the time "+(reporter()==="teen" ? "you" : "they")+" woke. Fill it in or tap Remove.", a);
     }
     const napBad = e.naps.findIndex(n=> (n.asleep || n.woke) && !napOk(n));
     if (napBad >= 0){
@@ -2425,7 +2478,7 @@ function entryForm(existing, presetDate){
       return needsFix("[data-nap='"+napBad+"']",
         n.asleep && n.woke ? "Check the nap times: the nap can't end before it starts."
         : n.asleep ? "The nap at "+clockFromHM(n.asleep)+" needs when it ended. Fill it in or tap Remove."
-        : "A nap needs when it started. Fill it in or tap Remove.");
+        : "A nap needs when it started. Fill it in or tap Remove.", n);
     }
     e.awakenings = e.awakenings.filter(awDone);
     e.naps = e.naps.filter(n=>napOk(n));
@@ -3105,7 +3158,7 @@ function buildPrintReport(){
     noted.forEach(r=> box.append(el("div",null, fmtDateShort(r.e.date)+": "+r.e.notes)));
   }
   box.append(el("div",{class:"prfoot"},
-    "Definitions: TST = total sleep time; SE = sleep efficiency (TST ÷ time in bed, counted from lights out"+(s.teen? "; “into bed” counts from getting into bed instead" : "")+"); WASO = wake after sleep onset; SRI = Sleep Regularity Index (Phillips et al., 5-min epochs, consecutive days). "+SE_CAVEAT_CITE+" Generated by Pediatric Sleep Diary — no data leaves the family's device except reports they share. "+
+    "Definitions: TST = total sleep time; SE = sleep efficiency (TST ÷ time in bed, counted from lights out"+(s.teen? "; “into bed” counts from getting into bed instead" : "")+"); WASO = wake after sleep onset; SRI = Sleep Regularity Index (Phillips et al., 5-min epochs, consecutive days; daytime left out on days with naps not recorded). Durations are worked out from clock times, so on the two nights a year the clocks change they can be off by an hour. "+SE_CAVEAT_CITE+" Generated by Pediatric Sleep Diary — no data leaves the family's device except reports they share. "+
     "Not a Yale application. Not for emergencies: for urgent concerns, call the child's doctor or 911."));
   return true;
 }
@@ -3550,6 +3603,13 @@ async function driveRestore(){
 
 /* ---------- init ---------- */
 (async function(){
+  if (FRAMED){
+    document.body.innerHTML = "";
+    document.body.append(el("main",{style:"padding:24px"},
+      el("p",null,"The sleep diary only works in its own window."),
+      el("p",null, el("a",{class:"btn-link btn-primary", href:location.href, target:"_blank", rel:"noopener"},"Open the sleep diary"))));
+    return;
+  }
   /* Ask the browser to keep our storage through cleanup passes. */
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
   /* Offline support + installability (no-op on file://, in the native

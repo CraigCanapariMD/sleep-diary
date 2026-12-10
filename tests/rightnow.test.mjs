@@ -63,3 +63,18 @@ test("no redraw while a Change box is open", () => {
   app.fire("visibilitychange");
   assert.equal(app.view().children[0], before);
 });
+
+test("a half-typed Change box survives a look at another tab", () => {
+  const app = setup("2026-12-09T20:30:00");
+  app.state.children.c1.live = { "2026-12-09": { lightsOut: "20:05", naps: [], at: {} } };
+  app.view().classList.add("active");
+  app.fn("renderDiary")();
+  app.view().button("✎ Change").click();
+  const box = app.view().querySelector(".rn-edit input");
+  box.value = "19:50"; box.dispatch("input");
+  app.fn("renderDiary")();                 // back from the Summary tab
+  assert.equal(app.view().querySelector(".rn-edit input").value, "19:50");
+  app.view().button("Cancel").click();
+  app.view().button("✎ Change").click();   // reopened: starts from what's saved
+  assert.equal(app.view().querySelector(".rn-edit input").value, "20:05");
+});
