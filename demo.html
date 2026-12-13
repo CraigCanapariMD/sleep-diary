@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-mwShrzal7M2r9fEUNHCDbqT7oeTVUiAMaZfFOIxztQk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-NX010RXiqVziPrHtMwDxNh27RCz9iyBcUbfBpYH2EdM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1440,6 +1440,7 @@ function installBanner(){
 let editing = null;      // date being edited, or "__new__"
 let newEntryDate = null; // preset date when adding a missed night
 let openForm = null;      // the entry form while it is open: { key, card }
+const startTonight = new WeakMap(); // per child and day, for this session only
 let setupOpen = false;    // folded Setup card opened with "change"
 const setupDoneFor = new Set(); // children whose Setup got "Done" before a first night
 let pendingPlan = null;  // decoded #plan= capsule awaiting the family's accept
@@ -1851,8 +1852,7 @@ function renderDiary(){
     ));
   }
 
-  /* "Right now": record bedtime and naps as they happen. It goes first once
-     Setup is folded; on a brand-new diary Setup comes first. */
+  /* Build Right now before checking for active drafts, since it prunes old ones. */
   const rn = rightNowCard();
 
   /* child / setup card */
@@ -1942,9 +1942,9 @@ function renderDiary(){
   }
   /* Setup is filled in once. After the first night (or "Done"), it folds to
      one line so the daily buttons sit at the top of the screen. */
-  const canFold = !!(sortedEntries().length || setupDoneFor.has(state.activeChild));
+  const entries = sortedEntries().reverse();
+  const canFold = !!(entries.length || setupDoneFor.has(state.activeChild));
   if (canFold && !setupOpen){
-    if (rn) v.append(rn);
     v.append(setupLine(ids));
   } else {
     if (canFold || cur().settings.initials)
@@ -1952,10 +1952,28 @@ function renderDiary(){
         setupOpen = false; setupDoneFor.add(state.activeChild); renderDiary();
       }}, canFold ? "Done" : "Done — start the diary"));
     v.append(setup);
-    if (rn) v.append(rn);
   }
 
-  v.append(el("button",{class:"btn-primary",onclick:()=>{ editing="__new__"; renderDiary(); }},"+ Add last night"));
+  const addLast = el("button",{class:"btn-primary",onclick:()=>{
+    editing="__new__"; renderDiary();
+  }},"+ Add last night");
+  const firstVisit = !entries.length && !Object.keys(skipMap()).length
+    && Object.values(liveDrafts()).every(liveEmpty);
+  const later = startTonight.get(cur()) === isoToday();
+  if (firstVisit && !later){
+    v.append(el("div",{class:"card"},
+      el("h2",null,"Start with last night"),
+      el("p",null,"Enter last night’s sleep for your first diary entry. Estimates are fine. This night counts in your summary."),
+      addLast,
+      el("button",{class:"btn-secondary",onclick:()=>{
+        startTonight.set(cur(), isoToday()); renderDiary();
+      }},"Start tonight instead")));
+  }
+  if (rn) v.append(rn);
+  if (!firstVisit || later){
+    if (firstVisit) v.append(el("p",{role:"status"},"Tomorrow morning, tap Add last night soon after getting up. You can also record lights out at bedtime."));
+    v.append(addLast);
+  }
 
   /* active clinician plan (if any) */
   if (cur().plan) v.append(planCard());
@@ -1963,9 +1981,9 @@ function renderDiary(){
   /* missed nights (when it isn't a "welcome back", which sits at the top) */
   if (missing.length && !welcome) v.append(missedCard(missing, false));
 
+  if (firstVisit) return;
   const list = el("div",{class:"card",style:"margin-top:12px"});
   list.append(el("h2",null,"Recorded nights"));
-  const entries = sortedEntries().slice().reverse();
   /* nights marked "don't remember" sit in date order among the recorded
      ones; tapping one fills it in after all */
   const skippedDates = Object.keys(skipMap()).sort().reverse();
@@ -2213,6 +2231,7 @@ function entryForm(existing, presetDate){
   }
   drawPlanStrip();
   card.append(planBox);
+  const guide = !existing && !sortedEntries().length;
   const fLights = timeField("Lights out / put in bed","lightsOut",{cascadeTo:["onset","intoBed"]});
   /* "Got into bed" (CSD Core #1) — teen age bands only; starts equal to
      lights out and follows it until the two are set apart */
@@ -2267,12 +2286,12 @@ function entryForm(existing, presetDate){
   card.append(
     el("div",{class:"grid2"},
       fLights,
-      timeField("Fell asleep (your best guess)","onset")
+      timeField("Fell asleep (your best guess)","onset",{hint:guide ? "If it took a while to fall asleep, change this time to when sleep began." : ""})
     ),
     onsetBox,
     el("div",{class:"grid2",style:"margin-top:10px"},
       timeField("Woke up for the day","wake",{cascadeTo:"outOfBed"}),
-      timeField(teenBand ? "Out of bed" : "Out of bed / out of crib","outOfBed")
+      timeField(teenBand ? "Out of bed" : "Out of bed / out of crib","outOfBed",{hint:guide ? "If there was time awake in bed, enter the later time here." : ""})
     ),
     warn, preview, softBox
   );
@@ -2324,6 +2343,7 @@ function entryForm(existing, presetDate){
   redrawAw();
   card.append(
     el("label",{style:"margin-top:14px"},"Night wakings"),
+    ...(guide ? [el("div",{class:"hint"},"Add the wakings you know about. Estimates are fine.")] : []),
     awBox,
     el("button",{class:"btn-ghost",onclick:()=>{ e.awakenings.push({time:"",dur:"",help:"none"}); redrawAw(); }},"+ Add a waking")
   );

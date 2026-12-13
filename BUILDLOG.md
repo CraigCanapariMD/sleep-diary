@@ -913,3 +913,7 @@ Two compelling articles in NYT on 7/12/26
 Helen Ouyang-- on risks of AI scribes
 Cunff- on risk of AI search
 specifically the fact that when you're searching in AI, you don't always know what the right question is, but you're going to get the right answer to the question you asked. Clicking through links on the Internet reminds me of when I used to go to the library for my English degree, and the book I was looking for was not the right one. It was the one on the shelf next to it. And that curiosity drives learning and also serendipity.
+
+## 2026-12-13 — First night in clinic (v2.9.7)
+
+Families can enter a real baseline night or start tonight without creating a missing night. First-entry prompts explain the paired times and known wakings. Existing summary and plan calculations are unchanged. See [evidence and pilot handoff](docs/first-night.md). Rebuilt demo and www, bumped cache and package versions. All 63 automated tests passed, including three new onboarding tests. Phone usability checks remain open.
