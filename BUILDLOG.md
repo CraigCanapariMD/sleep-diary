@@ -917,3 +917,5 @@ specifically the fact that when you're searching in AI, you don't always know wh
 ## 2026-12-13 — First night in clinic (v2.9.7)
 
 Families can enter a real baseline night or start tonight without creating a missing night. First-entry prompts explain the paired times and known wakings. Existing summary and plan calculations are unchanged. See [evidence and pilot handoff](docs/first-night.md). Rebuilt demo and www, bumped cache and package versions. All 63 automated tests passed, including three new onboarding tests. Phone usability checks remain open.
+
+Review fixes before merge (same version). Changing lights out or final waking on a later night used to overwrite the carried-over sleep onset and rising times, which quietly turned 30 minutes of latency into zero. Carried times now stay unless the new time is later, and the hints return whenever a pair matches. "Start with last night" moved up, with the reminder and privacy notes in their own card below it. Families who start tonight are offered the daily reminder. The report names the first saved entry and leaves it out of the next-day logging count. All 69 tests passed, six of them new.

@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0UlmnQxHPDIJRxlN6h9f8bCf7A0xF5kGSgTLO9vYGM4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3CSv94e2qFdjKs30h+TznmoICXfchtP+MIn/D1FtGCQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -861,10 +861,16 @@ function logInfo(e){
 }
 function loggingStats(entries){
   const infos = entries.map(logInfo);
-  const stamped = infos.filter(Boolean);
-  if (!stamped.length) return null;
+  const all = infos.filter(Boolean);
+  if (!all.length) return null;
+  /* The first entry a family saves is often made in clinic with help, so it
+     says nothing about keeping up at home: it is named, not counted. Older
+     nights without a log time mean the first entry isn't known. */
+  const firstSaved = all.length < infos.length ? null
+    : entries.reduce((a,b)=> Date.parse(b.loggedAt) < Date.parse(a.loggedAt) ? b : a);
+  const stamped = infos.filter((x,i)=> x && entries[i] !== firstSaved);
   const next = stamped.filter(i=> i.lag === 1);
-  return { stamped: stamped.length, unstamped: infos.length - stamped.length,
+  return { stamped: stamped.length, unstamped: infos.length - all.length, firstSaved: firstSaved ? firstSaved.date : null,
            nextDay: next.length, nextMorning: next.filter(i=> i.beforeNoon).length,
            later: stamped.filter(i=> i.lag > 1).length,
            liveBed: entries.filter(e=> e.live && e.live.lightsOut).length,
@@ -885,14 +891,16 @@ function coverageLine(cv){
 }
 function loggingLine(st){
   if (!st) return "";
-  let t = st.nextDay+" of "+st.stamped+" night"+(st.stamped===1?"":"s")+" logged the next day"
+  const first = st.firstSaved ? "First entry (night of "+fmtDate(st.firstSaved)+") not counted: it may have been made with help in clinic." : "";
+  const live = st.liveBed ? " Lights out recorded at the time on "+st.liveBed+" of "+st.total+" night"+(st.total===1?"":"s")+"." : "";
+  if (!st.stamped) return first+" No later nights logged yet."+live;
+  let t = st.nextDay+" of "+st.stamped+(st.firstSaved?" later":"")+" night"+(st.stamped===1?"":"s")+" logged the next day"
         + (st.nextDay ? " ("+st.nextMorning+" before noon)" : "");
   if (st.later) t += "; "+st.later+" logged two or more days later";
   if (st.unstamped) t += "; "+st.unstamped+" with no log time recorded";
   t += ".";
   /* "Right now" taps: lights out recorded as it happened, not next morning */
-  if (st.liveBed) t += " Lights out recorded at the time on "+st.liveBed+" of "+st.total+" night"+(st.total===1?"":"s")+".";
-  return t;
+  return t+(first ? " "+first : "")+live;
 }
 /* Age-aware plausibility notes (ROADMAP 1.4): shown inline while the parent
    types, never blocking. "Far outside" = more than 2 h beyond the
@@ -1805,6 +1813,12 @@ function renderDiary(){
     });
     setup.append(el("label",null,"Child"), sel);
   }
+  const entries = sortedEntries().reverse();
+  const firstVisit = !entries.length && !Object.keys(skipMap()).length
+    && Object.values(liveDrafts()).every(liveEmpty);
+  /* On a first visit the reminder and the notes go in a card of their own
+     below "Start with last night", so the first entry isn't a long scroll away. */
+  const about = firstVisit ? el("div",{class:"card"}, el("h2",null,"Reminder and privacy")) : setup;
   setup.append(
     el("label",null,"Child's initials (not their full name, to keep it private)"),
     el("input",{type:"text", maxlength:"6", value:cur().settings.initials||"",
@@ -1834,7 +1848,8 @@ function renderDiary(){
     el("label",null,"Who fills in this diary?"),
     el("select",{onchange:e=>{ cur().settings.reporter = e.target.value; saveState(); }},
       el("option",{value:"parent", ...(reporter()==="parent"?{selected:""}:{})},"A parent or caregiver"),
-      el("option",{value:"teen", ...(reporter()==="teen"?{selected:""}:{})},"The teen (their own sleep)")),
+      el("option",{value:"teen", ...(reporter()==="teen"?{selected:""}:{})},"The teen (their own sleep)")));
+  about.append(
     IS_NATIVE ? "" : calendarReminder(),
     el("div",{class:"hint"},
       "Your diary is saved only on this phone. It is never sent anywhere. It also won't show up on another phone or in another browser, so keep using this one. To move it or keep it safe, use Back up in the Share tab."),
@@ -1844,7 +1859,7 @@ function renderDiary(){
     const r = state.meta.reminder;
     const timeInp = el("input",{type:"time", value:r.time||"07:00", style:"max-width:140px",
       oninput:ev=>{ r.time = ev.target.value || "07:00"; saveState(); if (r.enabled) applyReminder(); }});
-    setup.append(
+    about.append(
       el("label",null,"Daily reminder (a notification on this phone only)"),
       el("div",{style:"display:flex;gap:8px;align-items:center"},
         timeInp,
@@ -1857,14 +1872,14 @@ function renderDiary(){
           }}, r.enabled ? "Reminder on" : "Turn on"))
     );
   }
-  setup.append(el("button",{class:"btn-ghost",style:"margin-top:8px;padding-left:0;display:block",onclick:()=>{
+  about.append(el("button",{class:"btn-ghost",style:"margin-top:8px;padding-left:0;display:block",onclick:()=>{
     const id = "c"+Date.now();
     state.children[id] = blankChild();
     state.activeChild = id;
     saveState(); render();
   }},"+ Add another child"));
   if (ids.length > 1){
-    setup.append(el("button",{class:"btn-danger",style:"margin-top:8px;padding-left:0",onclick:()=>{
+    about.append(el("button",{class:"btn-danger",style:"margin-top:8px;padding-left:0",onclick:()=>{
       const c = cur();
       if (confirm("Remove "+(c.settings.initials||"this child")+" and their "+Object.keys(c.entries).length+" recorded nights from this device?")){
         delete state.children[state.activeChild];
@@ -1875,9 +1890,10 @@ function renderDiary(){
   }
   /* Setup is filled in once. After the first night (or "Done"), it folds to
      one line so the daily buttons sit at the top of the screen. */
-  const entries = sortedEntries().reverse();
   const canFold = !!(entries.length || setupDoneFor.has(state.activeChild));
-  if (canFold && !setupOpen){
+  const folded = canFold && !setupOpen;
+  if (folded){
+    if (rn && !firstVisit) v.append(rn);
     v.append(setupLine(ids));
   } else {
     if (canFold || cur().settings.initials)
@@ -1890,23 +1906,28 @@ function renderDiary(){
   const addLast = el("button",{class:"btn-primary",onclick:()=>{
     editing="__new__"; renderDiary();
   }},"+ Add last night");
-  const firstVisit = !entries.length && !Object.keys(skipMap()).length
-    && Object.values(liveDrafts()).every(liveEmpty);
   const later = startTonight.get(cur()) === isoToday();
   if (firstVisit && !later){
     v.append(el("div",{class:"card"},
       el("h2",null,"Start with last night"),
-      el("p",null,"Enter last night’s sleep for your first diary entry. Estimates are fine. This night counts in your summary."),
+      el("p",null,"Enter last night’s sleep for your first diary entry. Estimates are fine if you remember the night. This night counts in your summary."),
       addLast,
-      el("button",{class:"btn-secondary",onclick:()=>{
+      el("button",{class:"btn-secondary",style:"margin-top:8px",onclick:()=>{
         startTonight.set(cur(), isoToday()); renderDiary();
       }},"Start tonight instead")));
   }
-  if (rn) v.append(rn);
+  if (rn && (firstVisit || !folded)) v.append(rn);
   if (!firstVisit || later){
-    if (firstVisit) v.append(el("p",{role:"status"},"Tomorrow morning, tap Add last night soon after getting up. You can also record lights out at bedtime."));
+    if (firstVisit){
+      v.append(el("p",{role:"status"},"Tomorrow morning, tap Add last night soon after getting up. You can also record lights out at bedtime."));
+      /* nothing is listed as missing until a first night is saved, so the
+         reminder is the only follow-up a family who waits will get */
+      if (!reminderIsSet()) v.append(el("button",{class:"btn-secondary",style:"width:100%;margin-bottom:8px",onclick:openReminder},
+        "Set a reminder for tomorrow morning"));
+    }
     v.append(addLast);
   }
+  if (firstVisit && !folded) v.append(about);
 
   /* active clinician plan (if any) */
   if (cur().plan) v.append(planCard());
@@ -1969,6 +1990,16 @@ function renderDiary(){
   v.append(list);
 }
 
+function reminderIsSet(){ return IS_NATIVE ? state.meta.reminder.enabled : !!state.meta.calAddedAt; }
+function openReminder(){
+  /* a Setup that can't fold yet is already on the screen; marking it opened
+     would keep it unfolded after the first night is saved */
+  setupOpen = !!(sortedEntries().length || setupDoneFor.has(state.activeChild));
+  renderDiary();
+  const r = $(IS_NATIVE ? "#view-diary input[type=time]" : "#calReminder");
+  if (r) r.scrollIntoView({block:"center"});
+}
+
 /* Catch-up card. Newest night first: last night is the easiest to remember.
    Each night can be filled in or marked "Don't remember", which ends the
    asking and shows in the report as an honest gap. At most the 4 most
@@ -1994,13 +2025,8 @@ function missedCard(missing, welcome){
         skipMap()[d] = new Date().toISOString(); saveState(); renderDiary(); toast("Skipped. You can still fill it in later.");
       }},"Don't remember")));
   });
-  const reminderSet = IS_NATIVE ? state.meta.reminder.enabled : !!state.meta.calAddedAt;
-  if (welcome && !reminderSet)
-    mc.append(el("button",{class:"btn-ghost",style:"margin-top:4px;padding-left:0;text-align:left",onclick:()=>{
-      setupOpen = true; renderDiary();
-      const r = $(IS_NATIVE ? "#view-diary input[type=time]" : "#calReminder");
-      if (r) r.scrollIntoView({block:"center"});
-    }},"Set a daily reminder so it's easier to remember"));
+  if (welcome && !reminderIsSet())
+    mc.append(el("button",{class:"btn-ghost",style:"margin-top:4px;padding-left:0;text-align:left",onclick:openReminder},"Set a daily reminder so it's easier to remember"));
   return mc;
 }
 
@@ -2078,6 +2104,10 @@ function entryForm(existing, presetDate){
     el("span",{class:"big"},"Night of ", el("span",{id:"fDateLabel"}, fmtDate(e.date)))));
 
   const warn = el("div",{class:"warnmsg",id:"fWarn"});
+  /* Hints for the two times that start as a copy of another. Shown on the
+     first night, and on any night while the pair is still the same time. */
+  const guide = !existing && !sortedEntries().length;
+  const pairHints = [];
 
   function timeField(labelTxt, key, opts){
     opts = opts||{};
@@ -2092,6 +2122,13 @@ function entryForm(existing, presetDate){
         e[key]=ev.target.value; touched.add(key);
         [].concat(opts.cascadeTo||[]).forEach(k=>{
           if (touched.has(k) || !inputs[k]) return;
+          /* "fell asleep" and "out of bed" carried over from the last entry
+             stay as they are, unless the new time is later than they are.
+             Copying over them would quietly turn time awake in bed into zero. */
+          const kept = k !== "intoBed" && prev && prev[k];
+          if (kept && ev.target.value && (hm(kept) - hm(ev.target.value) + 1440) % 1440 < 720){
+            e[k] = kept; inputs[k].value = kept; return;
+          }
           /* "got into bed" only follows lights out while the two still match —
              a different time carried over from the last entry is kept */
           if (k === "intoBed" && e.intoBed && e.intoBed !== was) return;
@@ -2102,6 +2139,11 @@ function entryForm(existing, presetDate){
     inputs[key]=inp;
     const wrap = el("div",null, el("label",null,labelTxt), inp);
     if (opts.hint) wrap.append(el("div",{class:"hint"},opts.hint));
+    if (opts.pairHint){
+      const h = el("div",{class:"hint"});
+      wrap.append(h);
+      pairHints.push(()=>{ h.textContent = guide || (e[key] && e[key] === e[opts.pairWith]) ? opts.pairHint : ""; });
+    }
     return wrap;
   }
   function showWarnings(){
@@ -2114,6 +2156,7 @@ function entryForm(existing, presetDate){
   const softBox = el("div",{"aria-live":"polite"});
   function refresh(){
     showWarnings();
+    pairHints.forEach(f=> f());
     preview.innerHTML = "";
     if (e.lightsOut || e.onset || e.wake || e.outOfBed){
       preview.append(el("div",{class:"hint",style:"margin:0 0 2px"},"This night, noon to noon:"),
@@ -2164,7 +2207,6 @@ function entryForm(existing, presetDate){
   }
   drawPlanStrip();
   card.append(planBox);
-  const guide = !existing && !sortedEntries().length;
   const fLights = timeField("Lights out / put in bed","lightsOut",{cascadeTo:["onset","intoBed"]});
   /* "Got into bed" (CSD Core #1) — teen age bands only; starts equal to
      lights out and follows it until the two are set apart */
@@ -2219,12 +2261,12 @@ function entryForm(existing, presetDate){
   card.append(
     el("div",{class:"grid2"},
       fLights,
-      timeField("Fell asleep (your best guess)","onset",{hint:guide ? "If it took a while to fall asleep, change this time to when sleep began." : ""})
+      timeField("Fell asleep (your best guess)","onset",{pairWith:"lightsOut",pairHint:"If it took a while to fall asleep, change this time to when sleep began."})
     ),
     onsetBox,
     el("div",{class:"grid2",style:"margin-top:10px"},
       timeField("Woke up for the day","wake",{cascadeTo:"outOfBed"}),
-      timeField(teenBand ? "Out of bed" : "Out of bed / out of crib","outOfBed",{hint:guide ? "If there was time awake in bed, enter the later time here." : ""})
+      timeField(teenBand ? "Out of bed" : "Out of bed / out of crib","outOfBed",{pairWith:"wake",pairHint:"If there was time awake in bed, enter the later time here."})
     ),
     warn, preview, softBox
   );
