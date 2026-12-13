@@ -22,6 +22,7 @@ test("a real first night is baseline when the plan starts today", () => {
     times[i].value = value;
     times[i].dispatch("input");
   });
+  app.view().button("No").click();
   form.button("Save night").click();
   const summary = app.fn("computeSummary")();
   assert.equal(summary.n,1);
@@ -31,6 +32,7 @@ test("a real first night is baseline when the plan starts today", () => {
   app.setNow("2026-12-14T08:00:00");
   app.view().button("+ Add last night").click();
   assert.doesNotMatch(app.view().textContent,/when sleep began/);
+  app.view().button("No").click();
   app.view().button("Save night").click();
   assert.equal(app.fn("planAdherence")().nights,1);
   assert.equal(app.fn("computeSummary")().n,2);
@@ -69,6 +71,7 @@ const type = (input, value) => { input.value = value; input.dispatch("input"); }
 function saveFirst(app, list) {
   app.view().button("+ Add last night").click();
   list.forEach((value,i)=> type(times(app.view())[i], value));
+  app.view().button("No").click();
   app.view().button("Save night").click();
 }
 function secondNight(list) {

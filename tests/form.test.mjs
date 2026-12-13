@@ -79,6 +79,7 @@ function withLive() {
 
 test("Right now times fill in a new night", () => {
   const { app, form } = withLive();
+  form.button("No").click();
   form.button("Save night").click();
   const e = app.state.children.c1.entries["2026-12-08"];
   assert.equal(e.lightsOut, "20:05"); assert.equal(e.naps.length, 1); assert.ok(e.live.lightsOut);
@@ -88,6 +89,7 @@ test("Right now times fill in a new night", () => {
 test("changing the date leaves the Right now times with their own night", () => {
   const { app, form, date } = withLive();
   input(date, "2026-12-07");
+  form.button("No").click();
   form.button("Save night").click();
   const e = app.state.children.c1.entries["2026-12-07"];
   assert.equal(e.lightsOut, "19:45", "back to the last night's time");
@@ -99,6 +101,7 @@ test("changing the date leaves the Right now times with their own night", () => 
 test("changing the date back puts the Right now times back", () => {
   const { app, form, date } = withLive();
   input(date, "2026-12-07"); input(date, "2026-12-08");
+  form.button("No").click();
   form.button("Save night").click();
   const e = app.state.children.c1.entries["2026-12-08"];
   assert.equal(e.lightsOut, "20:05"); assert.equal(e.naps.length, 1); assert.ok(e.live.lightsOut);

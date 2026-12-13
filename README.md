@@ -62,23 +62,17 @@ version on their next online open.
 
 ## Clinic handout (suggested wording)
 
-> 1. Open the camera and scan this QR code (or type the link).
-> 2. **iPhone:** tap Share → "Add to Home Screen." **Android:** tap menu (⋮) →
->    "Add to Home screen" / "Install app." This keeps your diary safe on your
->    phone and lets it work without internet.
-> 3. Each morning, tap **Add last night** (about 1 minute — it starts from
->    the previous night's times, so you only change what's different).
->    If you like, tap **Lights out now** at bedtime and **Nap started** /
->    **Nap ended** during the day; those times are filled in for you.
-> 4. At your next visit — or when we ask — open the **Share** tab and either
->    **Copy summary** and paste it into a MyChart message, or
->    **Print / save PDF** and attach the report.
-> 5. The diary is saved **only on your phone** — it is never uploaded, and it
->    won't appear on another device or in a different browser. Keep using the
->    same phone and browser/app icon, and save a backup now and then from the
->    Share tab.
+[Staff walkthrough, teach-back and pilot measures](docs/clinic-onboarding.md) · [Review cases and calculation rules](docs/clinic-review.md)
 
-Generate the QR code from your Pages URL with any QR generator.
+> **Your sleep diary**
+>
+> First evening ______   Last evening ______   Send on ______   Send to ______
+>
+> 1. Use the phone of the person keeping the diary. Scan the clinic code. To use a home-screen icon, add it and open it **before entering anything**. On iPhone the icon and Safari have separate diaries. Always return the same way.
+> 2. Choose the length your team requested, usually 14 nights. Try yesterday’s entry together. It counts in the summary. Tonight is night one. If you cannot remember last night, tap **Start tonight instead**.
+> 3. Choose a morning reminder. Save the calendar event and check the alert. Each morning, tap **Add last night** or **Finish last night**. Check the four times, choose a waking answer and save. Estimates are fine. If you forget a night, leave a gap and keep going.
+> 4. After the last morning entry, tap **Share with my sleep team**. Copy the short summary, paste it into MyChart and send it. If your team wants the chart, use **Print / save PDF** on the web. Check the report before sending.
+> 5. Your team can only see what you share. To keep a backup for yourself, open **Share → Advanced**. The backup includes all children on this phone.
 
 ## What the app does
 
@@ -147,12 +141,14 @@ Generate the QR code from your Pages URL with any QR generator.
 
 ## Data dictionary (CSV export)
 
+`waking_status` distinguishes yes, no, unknown and legacy. Unknown leaves sleep duration, efficiency, WASO, waking counts and intervention counts blank. Legacy means no waking row in an older entry. [Calculation details](docs/clinic-review.md).
+
 One row per night: `child_initials, date, lights_out, sleep_onset, final_wake,
 out_of_bed, sol_min, tst_min, tib_min, se_pct, waso_min, n_awakenings,
 n_parent_interventions, awakenings_detail, n_naps, nap_sleep_min, naps_detail,
 got_into_bed, tib_from_bed_min, se_from_bed_pct, sleep_quality, logged_at,
 logged_lag_days, reported_by, nap_status, onset_parent, onset_place,
-onset_carried, notes`. Times are 24-h clock; durations are
+onset_carried, waking_status, notes`. Times are 24-h clock; durations are
 minutes. `se_pct` is sleep efficiency from lights out; the three "from bed"
 columns are filled only for the Teenager and Young adult age groups.
 `sleep_quality` is 1 (Very poor) to 5 (Very good); `logged_at` is when the
