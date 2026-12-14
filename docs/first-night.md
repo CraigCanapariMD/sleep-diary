@@ -1,12 +1,12 @@
 # First night in clinic
 
-Decision record and handoff · December 13, 2026 · v2.9.7
+See [clinic onboarding](clinic-onboarding.md) for the current workflow and [review notes](clinic-review.md) for assignment rules.
 
 ## What to demonstrate
 
 Ask the family to enter last night as they remember it. Let them operate the phone. Check that the evening date is right, that they adjust the sleep onset and rising times if needed, and that they can find the saved night. Ask when they would enter tonight’s sleep. A useful answer is tomorrow morning, soon after getting up.
 
-If last night is hard to recall, **Start tonight instead** leaves the diary empty. It dismisses the invitation for this child for the day in the current page session. Reloading can show the invitation again. The family can still enter last night or use the existing live buttons. A live draft takes priority over the invitation. Nothing is listed as missing until a first night is saved, so the diary offers the daily reminder at that point. The waking hint and both time hints show until a night is saved for that child. After that, each time hint returns whenever its two times are the same.
+If last night is hard to recall, **Start tonight instead** leaves the diary empty. It dismisses the invitation for this child for the rest of the day and anchors the assignment. The family can still enter last night or use the existing live buttons. A live draft takes priority over the invitation. Assigned mornings count even before the first save. The diary offers a reminder when a family defers. The waking hint and both time hints show until a night is saved for that child. After that, each time hint returns whenever its two times are the same.
 
 One night recalled in clinic is practice and a starting point. It is not a stable baseline. A real, valid entry counts in the clinical summary. If treatment starts today, yesterday evening’s entry is baseline. The existing adherence calculation uses the night’s date relative to the plan start, regardless of when the parent taps Save. No new plan functionality is enabled for the family pilot.
 
@@ -24,4 +24,4 @@ The real first entry, optional deferral and when the hints show are clinic desig
 
 1. On a phone, try a first night with lights out at 8 pm, sleep at 8:30, final waking at 6:30 am and rising at 6:45. Check for 30 minutes of latency and 10 hours of sleep without reported wakings. Watch for unchanged copied times. Also test deferral and a live bedtime draft.
 2. During the pilot, record time to first save and whether staff had to intervene. Under two minutes is a proposed usability target. Check whether parents can repeat the task unaided the next morning.
-3. For follow-through, count subsequent eligible mornings separately from supervised clinic entries. Report missing nights and late entries separately. A timestamp alone cannot identify staff assistance, so the report names the first saved entry and leaves it out of the next-day logging count, even when the family made it at home. It still counts in the sleep averages. No new telemetry was added.
+3. For follow-through, count subsequent eligible mornings separately from supervised clinic entries. Report missing nights and late entries separately. A timestamp alone cannot identify staff assistance. Assigned diaries use the requested dates. Open-ended diaries retain the original first-entry exclusion when timestamps are available. It still counts in the sleep averages. No new telemetry was added.

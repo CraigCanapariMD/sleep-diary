@@ -78,3 +78,7 @@ updated export; already-imported nights are simply refreshed.
   study's responsibility; the app itself neither uploads nor stores anything
   off the family's device. For direct in-app submission (no file handling),
   see Phase B in [the spec](../docs/specs/redcap-research-backend.md).
+
+### v2.10.0 import
+
+Use the updated dictionary before importing the new waking_status column. Values are yes, no, unknown and legacy. Unknown means waking-dependent fields are intentionally empty, including total sleep, efficiencies and WASO. Check the import settings for replacing previously populated values with blanks when correcting an existing record. Confirm in a test project that stale values do not persist. See [calculation rules](../docs/clinic-review.md).

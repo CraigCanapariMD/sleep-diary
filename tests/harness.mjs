@@ -221,6 +221,7 @@ export function loadApp(opts = {}) {
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener: (t, fn) => { (windowListeners[t] ||= []).push(fn); },
   };
+  if (opts.capacitor) ctx.Capacitor = opts.capacitor;
   ctx.window = ctx;
   ctx.top = ctx; ctx.self = ctx;
   ctx.globalThis = ctx;
