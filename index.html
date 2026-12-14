@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Dj062EhewbCI0ESFSkaF8yE02325DZIxrpnlrbPltgM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9kZxryCc1MKWBs6BHpra3tE5LHW3jhyuMezNip0rLmA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -334,6 +334,11 @@ details>summary{font:600 16px/1.5 system-ui;color:var(--brand-accent-text);paddi
   :root[data-theme="dark"]{--brand-warning:#E08769}
   header.app{position:relative;top:auto;background:var(--color-bg);color:var(--color-text);
     max-width:680px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 9px) 15px 0}
+  /* The header scrolls away, so keep a solid strip behind the iPhone status
+     bar. The installed app draws under it. Zero height everywhere else. */
+  body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);
+    background:var(--color-bg);z-index:30}
+  html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 8px)}
   .mast{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
   .mast img{border-radius:8px;width:30px;height:30px}
   header.app h1{font-size:17px;letter-spacing:-.035em}
@@ -1916,7 +1921,7 @@ function liveTick(full){
   drawWoodland();
   const f = document.activeElement;
   if (f && f.matches && f.matches("input,select,textarea")) return;
-  if (full || diaryDay!==isoToday()){ renderDiary(); return; }
+  if (full || diaryDay!==diaryPart()){ renderDiary(); return; }
   const old = v.querySelector(".rightnow"), fresh = rightNowCard();
   if (!old || !fresh){ if (!!old !== !!fresh) renderDiary(); return; }
   if (old.textContent !== fresh.textContent) old.replaceWith(fresh);
@@ -2042,7 +2047,13 @@ function assignmentFields(){
 }
 /* Is the progress card holding the morning button right now? */
 function morningOnTop(a=assignmentStats()){
-  return !!a && !cur().assignment.continued && !!a.toEnter;
+  return !!a && !cur().assignment.continued && !!a.toEnter && !nightUnderway(a);
+}
+/* From midnight until 4 am the date says the night that began yesterday is
+   over, but the child is still in it. Do not ask for it, or let one tap mark it
+   forgotten, until morning. Screen only: the reports keep their own wording. */
+function nightUnderway(a=assignmentStats()){
+  return !!a && !cur().assignment.continued && !!a.toEnter && liveNow().getHours() < 4;
 }
 function reminderButton(setLabel){
   const redo=!IS_NATIVE && !!state.meta.calAddedAt;
@@ -2062,12 +2073,13 @@ function progressCard(a){
       shareBtn("btn-secondary"));
     return box;
   }
+  const underway=nightUnderway(a), finished=a.finished && !underway;
   const last=a.toEnter===a.end;   /* the final morning */
-  const title=!a.finished ? "Your sleep diary" : last ? "One last morning" :
+  const title=!finished ? "Your sleep diary" : last ? "One last morning" :
     hasData ? "Your diary is ready to share" : "Your tracking period has ended";
-  box.append(el("h2",null,a.toEnter && !last ? "How was last night?" : title));
+  box.append(el("h2",null,a.toEnter && !last && !underway ? "How was last night?" : title));
   const count=el("b",null,a.recorded+" of "+a.nights+" nights recorded");
-  if (a.toEnter){
+  if (a.toEnter && !underway){
     const started=!liveEmpty(liveDraft(a.toEnter,false));
     box.append(el("button",{class:"btn-primary",onclick:()=>{
         newEntryDate=a.toEnter; editing="__new__"; renderDiary();
@@ -2077,35 +2089,37 @@ function progressCard(a){
       }},"I don’t remember last night"));
   }
   box.append(count);
-  if (a.finished && hasData) box.append(el("p",null,notSeen),shareBtn(last?"btn-secondary":"btn-primary"));
-  if (baseline && a.start===isoToday()) box.append(el("div",{class:"hint"},"Last night is saved as baseline. Night 1 starts tonight."));
+  if (finished && hasData) box.append(el("p",null,notSeen),shareBtn(last?"btn-secondary":"btn-primary"));
+  if (underway) box.append(el("div",{class:"hint"},"Tonight isn’t over yet. Add it in the morning."));
+  else if (baseline && a.start===isoToday()) box.append(el("div",{class:"hint"},"Last night is saved as baseline. Night 1 starts tonight."));
   else if (a.start>isoToday()) box.append(el("div",{class:"hint"},"Night 1 is "+fmtDate(a.start)+"."));
   else if (!a.finished && !a.toEnter && cur().entries[addDays(isoToday(),-1)]) box.append(el("div",{class:"hint"},"Last night is saved. Come back tomorrow morning."));
   const grid=el("div",{class:"night-grid"});
   if (a.nights<=28) a.dates.forEach(d=>{
     const recorded=cur().entries[d] && computeNight(cur().entries[d]).valid;
-    const status=recorded?"Recorded":d===a.toEnter?"To enter":d<isoToday()?"Missing":"Upcoming";
-    grid.append(el("span",{class:"cell "+status.replace(" ",""),title:fmtDate(d)+" · "+status,"aria-label":fmtDate(d)+" "+status,role:"img"},
+    const status=recorded?"Recorded":d===a.toEnter?(underway?"Tonight":"To enter"):d<isoToday()?"Missing":"Upcoming";
+    grid.append(el("span",{class:"cell "+(d===a.toEnter?"Toenter":status),title:fmtDate(d)+" · "+status,"aria-label":fmtDate(d)+" "+status,role:"img"},
       recorded?"✓":status==="Missing"?"–":String(Number(d.slice(-2)))));
   });
-  if (a.nights<=28) box.append(grid,el("div",{class:"hint"},"✓ Recorded"+(a.missing?" · – Missing":"")+(a.toEnter?" · Double ring: last night, to enter":"")));
+  if (a.nights<=28) box.append(grid,el("div",{class:"hint"},"✓ Recorded"+(a.missing?" · – Missing":"")+(a.toEnter?" · Double ring: "+(underway?"tonight":"last night, to enter"):"")));
   else box.append(el("progress",{max:a.nights,value:a.recorded,"aria-label":"Nights recorded"}));
-  if (a.finished){
+  if (finished){
     if (hasData) box.append(el("button",{class:"btn-ghost",onclick:()=>switchTab("chart")},"Review my sleep chart"));
     box.append(el("button",{class:"btn-ghost",onclick:()=>{
       cur().assignment.continued=true; saveState(); renderDiary();
     }},"Continue recording"));
   } else {
-    const left=a.nights-a.due;
+    const left=a.nights-a.due+(underway?1:0);
     box.append(el("div",{class:"hint"},fmtDate(a.start)+" – "+fmtDate(a.end)+". Share on "+fmtDate(addDays(a.end,1))+". "+left+(left===1?" night":" nights")+" to go."));
     if (!setupOpen){ const b=reminderButton("Set a morning reminder"); if (b) box.append(b); }
   }
   return box;
 }
 
-let diaryDay;
+let diaryDay;   /* the date and part of day last drawn */
+function diaryPart(){ return isoToday()+" "+woodlandPeriod(liveNow().getHours()); }
 function renderDiary(){
-  diaryDay=isoToday();
+  diaryDay=diaryPart();
   $("#masthead").classList.toggle("compact",!!editing);
   drawWoodland();
   const v = $("#view-diary"); v.innerHTML = "";
@@ -2136,9 +2150,9 @@ function renderDiary(){
   /* At bedtime put live tracking first once yesterday is accounted for.
      Keep morning entry, setup and end-of-assignment sharing in their usual order. */
   let rn = rightNowCard();
-  const hour = liveNow().getHours();
-  if (rn && (hour >= 17 || hour < 4) && assignment && !assignment.finished &&
-      !assignment.toEnter && !cur().assignment.continued && !setupOpen && sortedEntries().length){
+  const hour = liveNow().getHours(), underway = nightUnderway(assignment);
+  if (rn && !setupOpen && (underway || ((hour >= 17 || hour < 4) && assignment && !assignment.finished &&
+      !assignment.toEnter && !cur().assignment.continued && sortedEntries().length))){
     v.append(rn);
     rn = null;
   }
@@ -2154,11 +2168,11 @@ function renderDiary(){
   if (continuing) v.append(addLast);
   setAsideOldMissing();
   const missing = missingNights();
-  const welcome = !assignment?.finished && !setupOpen && missing.includes(yesterday)
+  const welcome = !underway && !assignment?.finished && !setupOpen && missing.includes(yesterday)
     && missing.filter(d=> d >= addDays(isoToday(), -14)).length >= 2;
   /* last night has its own button in the card above */
   const onTop = morningOnTop(assignment);
-  const listed = onTop ? missing.filter(d=> d !== yesterday) : missing;
+  const listed = onTop || underway ? missing.filter(d=> d !== yesterday) : missing;
   if (welcome) v.append(missedCard(listed, true, onTop));
 
   /* At most one nudge on the screen at a time: none while the catch-up
@@ -2291,7 +2305,7 @@ function renderDiary(){
 
   const later = cur().assignment?.deferredOn===isoToday();
   const first = proposedAssignment().start, ahead = first > isoToday();
-  if (firstVisit && !later && !onTop){
+  if (firstVisit && !later && !onTop && !underway){
     v.append(el("div",{class:"card"},
       el("h2",null,"Start with last night"),
       el("p",null,"Enter last night’s sleep for your first diary entry. Estimates are fine if you remember the night. This night counts in your summary."),
@@ -2309,7 +2323,7 @@ function renderDiary(){
       if (remind) v.append(state.meta.calAddedAt && !IS_NATIVE ? remind : el("button",{class:"btn-secondary",style:"width:100%;margin-bottom:8px",onclick:openReminder},
         ahead ? "Set a morning reminder" : "Set a reminder for tomorrow morning"));
     }
-    if (!onTop && !continuing && (!assignment?.finished || yesterday!==assignment.end)) v.append(addLast);
+    if (!onTop && !underway && !continuing && (!assignment?.finished || yesterday!==assignment.end)) v.append(addLast);
   }
   if (firstVisit && !folded) v.append(about);
   if (inst && entries.length) v.append(inst);
@@ -3028,9 +3042,10 @@ function buildChartSVG(entries, opts){
     svg.append(S("line",{class:"c-grid",x1:gx,y1:TOP-6,x2:gx,y2:H-10}));
     if (!pv || i%2===0) svg.append(S("text",{class:"c-glabel",x:gx,y:TOP-12,"text-anchor":"middle","font-size":10.5},labels[i]));
   }
-  /* plan target ticks are appended after all rows so they stay visible on
-     top of the sleep bars */
-  const plan = cur().plan, tickEls = [];
+  /* Drawn after all rows, in this order: the pale edge that lifts a plan
+     target off the sleep bars, then the arrows, then the dashed target. The
+     edge must stay under the arrows, or a night that met its target loses them. */
+  const plan = cur().plan, edgeEls = [], arrowEls = [], tickEls = [];
   rowsToDraw.forEach((e,ri)=>{
     const y = TOP + ri*(ROWH+GAP);
     const c = e.napOnly ? { valid:false } : computeNight(e);
@@ -3041,7 +3056,7 @@ function buildChartSVG(entries, opts){
       if (t) [t.bed, t.wake].forEach(m=>{
         if (m==null) return;
         const tx = x(((m-720)%1440+1440)%1440);
-        tickEls.push(S("line",{class:"target-edge",x1:tx,y1:y+1,x2:tx,y2:y+ROWH-1}));
+        edgeEls.push(S("line",{class:"target-edge",x1:tx,y1:y+1,x2:tx,y2:y+ROWH-1}));
         tickEls.push(S("line",{class:"c-target",x1:tx,y1:y+1,x2:tx,y2:y+ROWH-1}));
       });
     }
@@ -3079,18 +3094,18 @@ function buildChartSVG(entries, opts){
       g.append(S("line",{x1:ax+3,y1:tip+d,x2:ax,y2:tip}));
       return g;
     }
-    svg.append(arrow(c.lo,false));
-    if (c.ob <= 1440) svg.append(arrow(c.ob,true));
+    arrowEls.push(arrow(c.lo,false));
+    if (c.ob <= 1440) arrowEls.push(arrow(c.ob,true));
     /* teen diaries: in bed before lights out, as a bar along the row's base */
     const bm = bedMetrics(e, c);
     if (bm && !bm.late && bm.ib < c.lo)
       svg.append(S("line",{class:"c-inbed",x1:x(bm.ib),y1:y+ROWH-2.5,x2:x(c.lo),y2:y+ROWH-2.5}));
     (e.naps||[]).forEach(n=>{
-      if (n.inBed) svg.append(arrow(mfn(n.inBed),false));
-      if (n.out) svg.append(arrow(mfn(n.out),true));
+      if (n.inBed) arrowEls.push(arrow(mfn(n.inBed),false));
+      if (n.out) arrowEls.push(arrow(mfn(n.out),true));
     });
   });
-  tickEls.forEach(t=> svg.append(t));
+  [edgeEls,arrowEls,tickEls].forEach(els=> els.forEach(n=> svg.append(n)));
   return svg;
 }
 function renderChart(){
