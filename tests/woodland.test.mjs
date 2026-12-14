@@ -64,7 +64,9 @@ test("from midnight to 4 am the night in progress is not asked for or marked for
       a.fn("liveTick")(false);
       const v=a.view();
       assert.ok(v.children[0].classList.contains("rightnow"),title+" "+time);
-      assert.ok(v.children[0].button("Lights out now").classList.contains("btn-primary"));
+      /* either button can be the main one; both are there */
+      assert.ok(v.children[0].button("Lights out now") && v.children[0].button("Woke up in the night"));
+      assert.ok(v.children[0].button(time<"01" ? "Lights out now" : "Woke up in the night").classList.contains("btn-primary"));
       assert.doesNotMatch(v.textContent,/How was last night|remember last night|Add last night|Finish last night|final night|Share with my/);
       assert.match(v.textContent,/Tonight isn’t over yet/);
       assert.equal(v.textContent.match(/\d+ nights? to go/)[0],before,"the count does not drop at midnight");

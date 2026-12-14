@@ -7,12 +7,13 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-9kZxryCc1MKWBs6BHpra3tE5LHW3jhyuMezNip0rLmA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-YdClym21108Gh2aIx/YhYv8v2XHnI9pvuFeZp4O+baQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Sleep Diary">
-<meta name="theme-color" content="#2A7D6B">
+<meta name="theme-color" content="#F5F2EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1A1B" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Pediatric Sleep Diary</title>
@@ -345,7 +346,12 @@ details>summary{font:600 16px/1.5 system-ui;color:var(--brand-accent-text);paddi
   header.app .sub{margin:0 0 0 auto;opacity:1;font-size:13px;font-weight:600;color:var(--color-link)}
   .scene{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:78px}
   #greeting{font:800 clamp(21px,6.2vw,28px)/1.05 var(--brand-font-heading);letter-spacing:-.04em;max-width:46%}
-  #woodland{width:54%;height:78px;color:var(--color-link);stroke-linecap:round;stroke-linejoin:round}
+  #woodland{width:54%;height:78px;color:var(--color-link);stroke-linecap:round;stroke-linejoin:round;
+    /* fade the sides and foot, so the drawing has no hard box edge */
+    -webkit-mask:linear-gradient(90deg,transparent 9%,#000 30%,#000 94%,transparent),linear-gradient(0deg,transparent,#000 16%);
+    -webkit-mask-composite:source-in;
+    mask:linear-gradient(90deg,transparent 9%,#000 30%,#000 94%,transparent),linear-gradient(0deg,transparent,#000 16%);
+    mask-composite:intersect}
   header.app.compact .scene{display:none}
   main{padding:9px 12px}
   .card{background:var(--color-bg);border-radius:17px;box-shadow:0 3px 10px #05091108;margin-bottom:10px}
@@ -369,8 +375,16 @@ details>summary{font:600 16px/1.5 system-ui;color:var(--brand-accent-text);paddi
   .chips button[aria-pressed=true]:before,.chips button[aria-checked=true]:before{content:"✓ ";font-weight:800}
   .faces button[aria-checked=true]{outline:2px solid var(--color-link);outline-offset:1px}
   .warnmsg:not(:empty):before{content:"⚠ ";font-family:system-ui}
-  .stat .v{font-family:var(--brand-font-body);font-size:23px}
   .stat{border-radius:12px}
+  .stat .v .pm{display:block;margin-top:2px}   /* same place in every tile, at every width */
+  /* the outline is what marks a field, so it needs 3:1 against the page */
+  input[type=date],input[type=time],input[type=number],input[type=text],select,textarea{border-color:var(--brand-muted-graphic)}
+  input:focus,select:focus,textarea:focus{border-color:var(--color-accent)!important}
+  .grid2.who{align-items:end}
+  .rightnow .btn-secondary{background:var(--color-bg)}
+  /* 200% zoom on a phone: all four tabs stay on the screen */
+  @media(max-width:280px){nav.tabs{padding-left:2px;padding-right:2px}nav.tabs button{padding:3px 2px 7px}
+    .miss-row,.btn-row{flex-wrap:wrap}.stat-grid,.grid2{grid-template-columns:minmax(0,1fr)}}
   .progress .hint,.card .hint{color:var(--color-text-muted)}
   .card .hint.warnmsg{color:var(--color-warning)}
   @media(max-height:600px),(max-width:350px){.scene{min-height:54px}#woodland{height:54px}header.app h1{font-size:16px}#greeting{font-size:19px}}
@@ -1436,6 +1450,10 @@ function render(tab){
 function headerSub(){
   const n = sortedEntries().length;
   const who = cur().settings.initials;
+  /* during an assignment, the same count as the card: the baseline night is
+     saved but is not one of the assigned nights */
+  const a = cur().assignment && !cur().assignment.continued ? assignmentStats() : null;
+  if (a && n) return [who, a.recorded+" of "+a.nights+" nights"].filter(Boolean).join(" · ");
   return [who, n ? n+(n===1?" night":" nights")+" saved" : "Setup"].filter(Boolean).join(" · ");
 }
 
@@ -1756,8 +1774,8 @@ function missingNights(){
    summary, the exports and the missing-night chips only see finished nights.
    "Add last night" then starts from the recorded times. Naps belong to the
    calendar day they happen on (= the night that follows, as in the form);
-   a lights out after midnight belongs to the night that began the evening
-   before. */
+   a lights out or a waking after midnight belongs to the night that began the
+   evening before. Wakings are two taps and two times: no running timer. */
 function liveNow(){ return new Date(); }
 function hmOf(d){ return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
 function liveDrafts(){
@@ -1767,14 +1785,17 @@ function liveDrafts(){
 }
 function liveDraft(date, create){
   const L = liveDrafts();
-  if (!L[date] && create) L[date] = { naps:[], at:{} };
+  if (!L[date] && create) L[date] = { naps:[], wakes:[], at:{} };
   return L[date] || null;
 }
 function liveNightFor(kind, d){
   const day = localIso(d);
-  return (kind === "lightsOut" && d.getHours() < 12) ? addDays(day, -1) : day;
+  return (kind !== "nap" && d.getHours() < 12) ? addDays(day, -1) : day;
 }
-function liveEmpty(dr){ return !dr || (!dr.lightsOut && !(dr.naps||[]).length); }
+function liveEmpty(dr){ return !dr || (!dr.lightsOut && !(dr.naps||[]).length && !(dr.wakes||[]).length); }
+/* a night waking still going on (no "Back to sleep" yet) */
+function openWake(dr){ return ((dr && dr.wakes)||[]).find(w=> w.time && !w.back); }
+const LAST_WAKE_HOUR = 6, LAST_BACK_HOUR = 8;   /* later than this it is the morning, for the form */
 /* a draft whose night was saved, emptied, or is two weeks old goes away */
 function livePrune(today){
   const L = liveDrafts(), oldest = addDays(today, -14);
@@ -1789,9 +1810,17 @@ function liveSummary(dr){
   (dr.naps||[]).forEach(n=> bits.push(n.woke ? "nap "+clockFromHM(n.asleep)+", "+n.dur+" min"
                                               : "nap from "+clockFromHM(n.asleep)));
   if (dr.lightsOut) bits.push("lights out "+clockFromHM(dr.lightsOut));
+  (dr.wakes||[]).forEach(w=> bits.push("woke "+clockFromHM(w.time)+(w.back ? ", awake "+dur(Number(w.dur)) : "")));
   return bits.join(" · ");
 }
-let rnEdit = null;   /* which "Right now" line has its Change box open: "nap:<i>" or "lo" */
+/* "Woke up" and "Back to sleep" take each other's place on the screen */
+let lastWakeTap = 0;
+function doubleTap(){
+  const now = liveNow().getTime(), twice = Math.abs(now - lastWakeTap) < 2000;
+  if (!twice) lastWakeTap = now;
+  return twice;
+}
+let rnEdit = null;   /* which "Right now" line has its Change box open: "nap:<i>", "wake:<i>" or "lo" */
 let rnTyped = null;  /* what was typed in that box so far, kept through a tab switch: { key, vals } */
 function rightNowCard(){
   const now = liveNow(), h = now.getHours(), t = hmOf(now), today = localIso(now);
@@ -1804,6 +1833,14 @@ function rightNowCard(){
   const loDone = !!(dLo && dLo.lightsOut) || !!cur().entries[loNight];
   const yday = addDays(today, -1), dY = liveDraft(yday, false);
   const finish = h >= 4 && h < 12 && !liveEmpty(dY) && !cur().entries[yday];
+  const teen = reporter() === "teen";
+  const awake = openWake(dLo);
+  /* Offered once lights out is recorded, and after midnight either way: a
+     family that forgot to record bedtime can still record the waking. Not for
+     the first 10 minutes: it sits where "Lights out now" was, and a double tap
+     must not record a waking. */
+  const justOut = !!(dLo && dLo.lightsOut) && hmElapsed(dLo.lightsOut, t) < 10;
+  const canWake = !awake && !justOut && !cur().entries[loNight] && (h < LAST_WAKE_HOUR || (h >= 17 && !!(dLo && dLo.lightsOut)));
   const onTop = morningOnTop();   /* the card above has the button for last night */
 
   function act(fn){ beginAssignment(); fn(); saveState(); renderDiary(); }
@@ -1816,13 +1853,14 @@ function rightNowCard(){
       openNap.woke = tt;
       openNap.dur = String(Math.max(1, hmElapsed(openNap.asleep, tt)));
     })]);
-  } else if (h >= 5 && h < 19 && !(dNap && dNap.lightsOut)){
+  } else if (h >= 5 && h < 19 && !(dNap && dNap.lightsOut) && !awake && !canWake){
     btns.push(["Nap started", ()=> act(()=>{
       const tn = liveNow();
       liveDraft(localIso(tn), true).naps.push({ asleep:hmOf(tn), dur:"", woke:"" });
     })]);
   }
-  if ((h >= 17 || h < 4) && !loDone){
+  /* after a waking, "now" is too late for lights out: the morning form asks */
+  if ((h >= 17 || h < 4) && !loDone && !(dLo && (dLo.wakes||[]).length)){
     btns.push(["Lights out now", ()=> act(()=>{
       const tn = liveNow(), night = liveNightFor("lightsOut", tn);
       if (cur().entries[night]) return;
@@ -1832,6 +1870,22 @@ function rightNowCard(){
     })]);
   }
 
+  const bedFirst = btns.length;   /* how many buttons came before the waking one */
+  if (awake && (h < LAST_BACK_HOUR || h >= 17)){
+    btns.push(["Back to sleep", ()=> !doubleTap() && act(()=>{
+      const tt = hmOf(liveNow());
+      awake.back = tt;
+      awake.dur = String(Math.max(1, hmElapsed(awake.time, tt)));
+    })]);
+  } else if (canWake){
+    btns.push([teen ? "I woke up in the night" : "Woke up in the night", ()=> !doubleTap() && act(()=>{
+      const tn = liveNow(), night = liveNightFor("wake", tn);
+      if (cur().entries[night]) return;
+      const d = liveDraft(night, true);
+      if (openWake(d)) return;   /* already recorded (in another tab, say) */
+      (d.wakes = d.wakes || []).push({ time:hmOf(tn), back:"", dur:"" });
+    })]);
+  }
   /* What has been recorded. Each line has one "Change" button, which opens the
      times to retype (or remove). Kept to one button on purpose: a parent
      with a child in their arms should not have to choose between four. */
@@ -1894,6 +1948,26 @@ function rightNowCard(){
     else line("Lights out "+clockFromHM(dLo.lightsOut), "lo", "Change lights out time");
   }
 
+  if (dLo && (!finish || (awake && h < LAST_BACK_HOUR))) (dLo.wakes||[]).forEach((w,i)=>{
+    if (rnEdit === "wake:"+i){
+      /* leaving "Back to sleep" empty means still awake */
+      editor([["Woke up", w.time], ["Back to sleep", w.back]], ([a, b])=>{
+        if (!a){ toast("Enter the time of the waking"); return false; }
+        if (b){
+          const mins = hmElapsed(a, b);
+          if (mins >= 12*60){ toast("Check the times"); return false; }
+          w.back = b; w.dur = String(Math.max(1, mins));
+        } else { w.back = ""; w.dur = ""; }
+        w.time = a;
+      }, "Remove this waking?", ()=>{ dLo.wakes.splice(i,1); dropEmpty(loNight); });
+      return;
+    }
+    if (w.back) line("Woke "+clockFromHM(w.time)+", awake "+dur(Number(w.dur)), "wake:"+i, "Change the waking at "+clockFromHM(w.time),
+      /* most often a forgotten "Back to sleep" tap */
+      Number(w.dur) > 180 ? "That's a long waking. If it ended earlier, tap Change." : "");
+    else line("Awake since "+clockFromHM(w.time), "wake:"+i, "Change the waking at "+clockFromHM(w.time));
+  });
+
   if (!btns.length && !lines.length && !finish) return null;
   const card = el("div",{class:"card tint rightnow"});
   card.append(el("h2",null,"Right now"+(ini ? " for "+ini : "")+" · "+clockFromHM(t)));
@@ -1904,10 +1978,15 @@ function rightNowCard(){
       el("div",{class:"hint"},"Add when "+(reporter()==="teen" ? "you" : (ini||"your child"))+" fell asleep, any wakings, and wake-up time."));
   }
   if (h>=17 && !openNap) btns.reverse(); // lights out before optional nap
+  /* from 1 am a young child is far more likely to be waking than going to
+     bed; a teen may well be going to bed */
+  else if (h >= 1 && h < 4 && canWake && bedFirst && !teen) btns.reverse();
   btns.forEach(([label, fn], i)=>
     card.append(el("button",{class: i === 0 && !finish && !onTop ? "btn-primary" : "btn-secondary",style:"width:100%;margin-top:8px",onclick:fn}, label)));
   lines.forEach(r=> card.append(r));
   if (openNap) card.append(el("div",{class:"hint"},"Tap “Nap ended” when "+(reporter()==="teen" ? "you wake" : (ini||"your child")+" wakes")+"."));
+  else if (awake && (h < 4 || h >= 17)) card.append(el("div",{class:"hint"},"Forgot to tap “Back to sleep”? That’s OK. You can enter it in the morning."));
+  else if (awake && h < LAST_BACK_HOUR) card.append(el("div",{class:"hint"},"Up for the day? Skip “Back to sleep” and tap Finish last night."));
   return card;
 }
 
@@ -2151,8 +2230,12 @@ function renderDiary(){
      Keep morning entry, setup and end-of-assignment sharing in their usual order. */
   let rn = rightNowCard();
   const hour = liveNow().getHours(), underway = nightUnderway(assignment);
-  if (rn && !setupOpen && (underway || ((hour >= 17 || hour < 4) && assignment && !assignment.finished &&
-      !assignment.toEnter && !cur().assignment.continued && sortedEntries().length))){
+  /* so does a waking still going on, and the first bedtime of a family that
+     chose "Start tonight instead" (no night is saved yet) */
+  const begun = sortedEntries().length || cur().assignment?.deferredOn || Object.values(liveDrafts()).some(d=> !liveEmpty(d));
+  const awakeNow = hour < LAST_BACK_HOUR && !!openWake(liveDraft(yesterday, false));
+  if (rn && !setupOpen && (underway || awakeNow || ((hour >= 17 || hour < 4) && assignment && !assignment.finished &&
+      !assignment.toEnter && !cur().assignment.continued && begun))){
     v.append(rn);
     rn = null;
   }
@@ -2211,14 +2294,15 @@ function renderDiary(){
     && Object.values(liveDrafts()).every(liveEmpty);
   /* On a first visit the reminder and the notes go in a card of their own
      below "Start with last night", so the first entry isn't a long scroll away. */
-  const about = firstVisit ? el("div",{class:"card"}, el("h2",null,"Reminder and privacy")) : setup;
-  setup.append(
-    el("label",null,"Child's initials (not their full name, to keep it private)"),
-    el("input",{type:"text", maxlength:"6", value:cur().settings.initials||"",
-      oninput:e=>{ cur().settings.initials = e.target.value.trim(); saveState(); $("#hdrSub").textContent = headerSub(); }}),
-    el("label",null,"Child's age (so the report can compare with the sleep kids this age need)"),
+  const about = firstVisit ? el("div",{class:"card"}, el("h2",null,"Reminder, privacy and more")) : setup;
+  /* the two questions sit side by side: the first night should be on the first screen */
+  setup.append(el("div",{class:"grid2 who"}, el("div",null,
+    el("label",{for:"setupInitials"},"Initials (not a name)"),
+    el("input",{id:"setupInitials",type:"text", maxlength:"6", value:cur().settings.initials||"",
+      oninput:e=>{ cur().settings.initials = e.target.value.trim(); saveState(); $("#hdrSub").textContent = headerSub(); }})),
+    el("div",null, el("label",{for:"setupAge"},"Child's age"),
     /* re-render so the "who fills this in" default follows the age group */
-    el("select",{onchange:e=>{
+    el("select",{id:"setupAge",onchange:e=>{
       /* the age group changes which questions are asked and the report's
          sleep-need comparison for nights already recorded, so moving an
          existing diary to another group asks first; choosing one for the
@@ -2236,14 +2320,15 @@ function renderDiary(){
     }},
       el("option",{value:""},"Not set"),
       Object.keys(AGE_BANDS).map(k=>
-        el("option",{value:k, ...(cur().settings.ageBand===k?{selected:""}:{})}, AGE_BANDS[k].label))),
-    /* D1: asked once per diary, never per entry; the default follows the age group */
+        el("option",{value:k, ...(cur().settings.ageBand===k?{selected:""}:{})}, AGE_BANDS[k].label))))));
+  setup.append(assignmentFields());
+  about.append(
+    /* D1: asked once per diary, never per entry; the default follows the age
+       group, so on a first visit it waits below the first entry */
     el("label",null,"Who fills in this diary?"),
     el("select",{onchange:e=>{ cur().settings.reporter = e.target.value; saveState(); }},
       el("option",{value:"parent", ...(reporter()==="parent"?{selected:""}:{})},"A parent or caregiver"),
-      el("option",{value:"teen", ...(reporter()==="teen"?{selected:""}:{})},"The teen (their own sleep)")));
-  setup.append(assignmentFields());
-  about.append(
+      el("option",{value:"teen", ...(reporter()==="teen"?{selected:""}:{})},"The teen (their own sleep)")),
     IS_NATIVE ? "" : calendarReminder(),
     el("div",{class:"hint"},
       "Your diary is saved only on this phone. It is never sent anywhere. It also won't show up on another phone or in another browser, so keep using this one. To move it or keep it safe, use Advanced in the Share tab."),
@@ -2308,7 +2393,7 @@ function renderDiary(){
   if (firstVisit && !later && !onTop && !underway){
     v.append(el("div",{class:"card"},
       el("h2",null,"Start with last night"),
-      el("p",null,"Enter last night’s sleep for your first diary entry. Estimates are fine if you remember the night. This night counts in your summary."),
+      el("p",null,"Estimates are fine. This night counts in your summary."),
       addLast,
       !assignment?.due ? el("button",{class:"btn-secondary",style:"margin-top:8px",onclick:()=>{
         beginAssignment(); cur().assignment.deferredOn=isoToday(); saveState(); renderDiary();
@@ -2468,6 +2553,13 @@ function entryForm(existing, presetDate){
     liveBits.push(liveNaps.length+" nap"+(liveNaps.length>1?"s":""));
   }
   const liveNapObjs = new Set(e.naps);
+  const liveWakes = live ? (live.wakes||[]).filter(w=> w.time) : [];
+  const liveWakeObjs = new Set(liveWakes.map(w=> ({ time:w.time, dur:w.dur||"", help:"none" })));
+  if (liveWakes.length){
+    e.awakenings = [...liveWakeObjs]; e.wakingStatus = "yes";
+    e.live = Object.assign(e.live||{}, { wakings: liveWakes.length });
+    liveBits.push(liveWakes.length+" waking"+(liveWakes.length>1?"s":""));
+  }
   let napLabel = null;   /* the naps heading, which names the day */
   /* Changing the date of a new night moves it off the night the "Right
      now" times belong to: they come off this form (and stay saved for their
@@ -2486,12 +2578,18 @@ function entryForm(existing, presetDate){
     });
     if (on){
       e.naps = [...liveNapObjs].concat(e.naps.filter(n=> !liveNapObjs.has(n)));
+      e.awakenings = [...liveWakeObjs].concat(e.awakenings.filter(a=> !liveWakeObjs.has(a)));
+      if (liveWakeObjs.size) e.wakingStatus = "yes";
       if (liveSnap.live) e.live = liveSnap.live;
     } else {
       e.naps = e.naps.filter(n=> !liveNapObjs.has(n));
+      if (liveWakeObjs.size){
+        e.awakenings = e.awakenings.filter(a=> !liveWakeObjs.has(a));
+        if (!e.awakenings.length) delete e.wakingStatus;
+      }
       delete e.live;
     }
-    redrawNaps();
+    redrawNaps(); redrawAw();
     liveHint.textContent = on ? liveHintText
       : "The times you recorded with Right now ("+liveBits.join(", ")+") stay with the night of "+fmtDate(liveDate)+". Change the date back to use them.";
   }
@@ -2732,6 +2830,10 @@ function entryForm(existing, presetDate){
   /* what Save night said is missing from a row: stays under the row until
      the row is complete, not just in a passing toast */
   const rowMsg = new WeakMap();
+  /* a waking with no "Back to sleep" tap: say what is needed, and what to do
+     if it turned out to be the start of the day */
+  liveWakeObjs.forEach(a=>{ if (!a.dur) rowMsg.set(a, "How long awake? A best guess is fine. If "+(reporter()==="teen" ? "you" : "they")+
+    " stayed up for the day, tap Remove and enter this time as “Woke up for the day”."); });
   const oldUntimed = new WeakSet(existing ? e.awakenings.filter(a=> !a.time && Number(a.dur) > 0) : []);
   const awDone = a=> (a.time && a.dur !== "" && a.dur != null) || (oldUntimed.has(a) && !a.time && Number(a.dur) > 0);
   function redrawAw(){
@@ -3602,7 +3704,7 @@ function buildPrintReport(){
       box.append(tbl);
     }
   }
-  box.append(el("h2",null,"Sleep chart (each row one day, noon → noon; dark = night sleep, light = nap"
+  box.append(el("h2",null,"Sleep chart (each row one day, noon → noon; solid = night sleep, striped = nap"
     +(plan? "; dashed = plan target" : "")+")"));
   box.append(buildChartSVG(sortedEntries()));
   box.append(el("h2",null,"Night by night"));
@@ -3877,7 +3979,10 @@ function cleanLive(dr){
   if (!dr || typeof dr !== "object" || !okHM(dr.lightsOut)) return null;
   const naps = Array.isArray(dr.naps) ? dr.naps : [];
   if (naps.some(n=> !n || typeof n !== "object" || !okHM(n.asleep) || !okHM(n.woke) || !okNum(n.dur))) return null;
+  const wakes = Array.isArray(dr.wakes) ? dr.wakes : [];
+  if (wakes.some(w=> !w || typeof w !== "object" || !w.time || !okHM(w.time) || !okHM(w.back) || !okNum(w.dur))) return null;
   const out = { naps: naps.map(n=> ({ asleep:n.asleep||"", dur:n.dur||"", woke:n.woke||"" })),
+                wakes: wakes.map(w=> ({ time:w.time, back:w.back||"", dur:w.dur||"" })),
                 at: (dr.at && typeof dr.at === "object") ? dr.at : {} };
   if (dr.lightsOut) out.lightsOut = dr.lightsOut;
   return liveEmpty(out) ? null : out;
