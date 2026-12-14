@@ -59,7 +59,7 @@ Use the clinic’s approved tracking process. Keep patient details out of this r
 | Return | Sent ahead, shown in visit, or unavailable. Record whether the clinician could use it and time to review |
 | Follow-up question | “What was the hardest part of doing this at home?” |
 
-**Primary local outcome** — Among all families assigned a diary, how many have a clinically usable diary available at the planned review? Agree locally on what counts as usable before measuring. Compare with the paper workflow using the same definition. Record no-shows separately. Do not infer clinic receipt, assistance or successful reminder setup from an app timestamp.
+**Primary local outcome** — Among all families assigned a diary, how many have a clinically usable diary available at the planned review? **Usable means at least five recorded nights, including both weekday and weekend nights** (Dr. Canapari, December 14, 2026). Before measuring, settle which evenings count as weekend, and whether the baseline night and nights with unknown wakings count toward the five. Compare with the paper workflow using the same definition. Record no-shows separately. Do not infer clinic receipt, assistance or successful reminder setup from an app timestamp.
 
 See [the engineering review checklist](clinic-review.md) and [first-night evidence](first-night.md).
 

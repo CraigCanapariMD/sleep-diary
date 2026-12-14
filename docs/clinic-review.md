@@ -13,6 +13,15 @@ Read [staff onboarding](clinic-onboarding.md) first. Review this branch against 
 - Not sure preserves four clock times, latency, time in bed, midpoint, naps and quality. Exclude the night from WASO, waking and help counts, night and 24-hour sleep, both efficiency measures, weekly sleep means and regularity comparisons. A dashed interval appears on the chart. The 24-hour mean also requires known nap status. Missing values export as empty cells, with waking_status in both CSV formats. Update the REDCap dictionary before importing. Older app versions do not understand this field.
 - Calendar events are optional and scheduled from tomorrow, or the morning after a delayed first evening, through the morning after the last night. The event ID depends on the first assigned evening and the time, so adding it again in Apple Calendar should not create a second series. Google Calendar has no such check. Calendar links contain no diary URL. Opening the setup link cannot verify an alert was saved. Continuing does not extend a previously saved event. Open-ended reminders recur until stopped. The optional native shell uses a device-wide reminder with up to 60 individual scheduled mornings per finite period. Longer assignments should use a calendar. No new server, telemetry, patient upload or automatic MyChart delivery.
 
+## Clinical decisions · December 14, 2026
+
+Made by Dr. Canapari for the pilot.
+
+- **Usable diary:** at least five recorded nights, including both weekday and weekend nights. The app does not check this.
+- **Baseline night:** stays in the averages, because it is true parental recall.
+- **Unknown wakings:** nights marked Not sure stay out of the sleep duration, efficiency and waking averages.
+- **What the clinic receives:** ideally both the summary statistics, including night-to-night variability, and the PDF. Confirm that our MyChart lets families attach a PDF.
+
 ## MyChart message length
 
 A synthetic 14-night diary with a baseline, two missing and two unknown nights makes a short summary of about 1,150 characters. A teen diary or one with many unknown nights reaches about 1,300. The full report is about 4,200. There is no single MyChart limit. Health systems set their own, and published ones range from [500](https://www.southshorehealth.org/wellness/blog/making-most-mychart-messaging-dos-and-donts) to [1,500](https://www.legacyhealth.org/About/news-and-media/story-center/2023/06/MyHealth-Dos-and-Donts) characters. **Confirm the limit in our own MyChart before the pilot.** At 1,000 or fewer, the summary may be cut off or refused, and families would need the PDF or another route. The summary uses plain characters and no column alignment, because message boxes use proportional type.
