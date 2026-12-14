@@ -79,7 +79,7 @@ version on their next online open.
 - **Diary**: one entry per night — lights out, sleep onset, final wake, out of
   bed, awakenings (time, duration, whether a parent helped), naps, and notes.
   New entries prefill from the previous night. A **Right now** card records
-  lights out and naps as they happen (kept as a draft until the morning
+  lights out, night wakings and naps as they happen (kept as a draft until the morning
   entry, which starts from those times). Missed nights are surfaced as
   one-tap catch-up chips. Replacing an already-recorded night asks first.
   A one-row preview of the night redraws as the times change, with gentle

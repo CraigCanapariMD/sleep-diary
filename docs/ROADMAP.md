@@ -98,7 +98,9 @@ where the chair was (beside bed / middle of room / doorway / out), replacing
 both chair items in plan.html.
 
 Explicitly **not** built: crying tracker, check-in timer (G11). The night-waking
-log stays as is.
+form stays as is. v2.11.0 lets a waking be recorded as it happens with two taps
+(*Woke up in the night*, *Back to sleep*). It stores two times and shows no
+running timer.
 
 **Blocked on:** Danielle's adapted bedtime game materials (2.5); [TBD] values
 for 2.1/2.2; her view on 2.3's list.
