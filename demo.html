@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-RWADWT/s5VcX1sbExe3vZkn1o7wPvaRtNQwHRHsrvjU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-bOBpy1UmQQNLq7nELSh0s/yqEMwCgPZe8j0qedbfnCg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -327,12 +327,65 @@ pre.export.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 .cell.Missing{background:transparent;border:1px dashed var(--brand-muted);line-height:30px}
 .progress button{margin-top:8px}
 details>summary{font:600 16px/1.5 system-ui;color:var(--brand-accent-text);padding:12px 0;cursor:pointer}
+/* Woodland edition. Keep screen-only typography out of the clinical PDF. */
+@media screen {
+  :root{--brand-warning:#A33E28}
+  @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--brand-warning:#E08769}}
+  :root[data-theme="dark"]{--brand-warning:#E08769}
+  header.app{position:relative;top:auto;background:var(--color-bg);color:var(--color-text);
+    max-width:680px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 9px) 15px 0}
+  .mast{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .mast img{border-radius:8px;width:30px;height:30px}
+  header.app h1{font-size:17px;letter-spacing:-.035em}
+  header.app .sub{margin:0 0 0 auto;opacity:1;font-size:13px;font-weight:600;color:var(--color-link)}
+  .scene{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:78px}
+  #greeting{font:800 clamp(21px,6.2vw,28px)/1.05 var(--brand-font-heading);letter-spacing:-.04em;max-width:46%}
+  #woodland{width:54%;height:78px;color:var(--color-link);stroke-linecap:round;stroke-linejoin:round}
+  header.app.compact .scene{display:none}
+  main{padding:9px 12px}
+  .card{background:var(--color-bg);border-radius:17px;box-shadow:0 3px 10px #05091108;margin-bottom:10px}
+  .card h2{color:var(--color-text);font-size:18px;letter-spacing:-.025em;text-transform:none;line-height:1.25}
+  .card p{margin:8px 0 12px}
+  .btn-primary{background:var(--color-link);font-size:17px;min-height:48px;border-radius:12px}
+  .btn-secondary{border-color:var(--color-link);color:var(--color-link);border-radius:12px}
+  .btn-ghost{text-decoration:underline;text-underline-offset:3px}
+  .progress>b{display:block;font:normal 17px/1.3 var(--brand-font-body)}
+  .progress>.btn-ghost{display:block;margin:0 auto;padding:6px 8px!important}
+  .night-grid{gap:6px;max-width:350px;margin:10px auto}
+  .cell{justify-self:center;box-sizing:border-box;width:100%;max-width:38px;aspect-ratio:1;line-height:1;
+    display:grid;place-items:center;border-radius:50%;background:transparent;border:1px solid var(--brand-muted-graphic)}
+  .cell.Recorded{border-color:var(--color-link);font-size:17px}
+  .cell.Toenter{border:4px double var(--color-link);font-weight:800}
+  .cell.Missing{border:2px dashed var(--brand-muted);font-weight:800}
+  nav.tabs{background:var(--color-bg)}
+  nav.tabs button{position:relative;padding:3px 6px 7px;font-size:13px}
+  nav.tabs button.active:after{content:"";position:absolute;height:3px;bottom:0;width:30px;background:currentColor;border-radius:3px}
+  .rightnow h2{font-size:16px}
+  .chips button[aria-pressed=true]:before,.chips button[aria-checked=true]:before{content:"✓ ";font-weight:800}
+  .faces button[aria-checked=true]{outline:2px solid var(--color-link);outline-offset:1px}
+  .warnmsg:not(:empty):before{content:"⚠ ";font-family:system-ui}
+  .stat .v{font-family:var(--brand-font-body);font-size:23px}
+  .stat{border-radius:12px}
+  .progress .hint,.card .hint{color:var(--color-text-muted)}
+  .card .hint.warnmsg{color:var(--color-warning)}
+  @media(max-height:600px),(max-width:350px){.scene{min-height:54px}#woodland{height:54px}header.app h1{font-size:16px}#greeting{font-size:19px}}
+}
+.legend .sw.nap{background:repeating-linear-gradient(135deg,var(--color-link) 0 1px,var(--brand-accent-border) 1px 4px)}
+svg.sleepchart .c-nap{stroke:var(--color-link);stroke-width:1.3}
+svg.sleepchart .c-unknown{stroke:var(--color-text-muted)}
+svg .target-edge{stroke:var(--color-bg);stroke-width:4;fill:none}
+svg.sleepchart .c-target,svg.timing .t-target{stroke-width:2}
+@media(forced-colors:active){.cell.Recorded,.cell.Toenter,nav.tabs button.active{border:3px double ButtonText}}
 </style>
 </head>
 <body>
-<header class="app">
-  <h1>Pediatric Sleep Diary</h1>
-  <div class="sub" id="hdrSub">Track your child's sleep, night by night</div>
+<header class="app" id="masthead">
+  <div class="mast"><img src="icon-192.png" width="30" height="30" alt="">
+    <h1>Sleep Diary</h1><div class="sub" id="hdrSub"></div>
+  </div>
+  <div class="scene"><span id="greeting"></span>
+    <svg id="woodland" viewBox="0 0 220 96" preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false"></svg>
+  </div>
 </header>
 <main>
   <div id="view-diary" class="view active" role="tabpanel" aria-labelledby="tab-diary"></div>
@@ -1368,8 +1421,74 @@ new MutationObserver(()=>{
   queueMicrotask(()=>{ linkQueued = false; linkLabels(document.querySelector("main")); });
 }).observe(document.querySelector("main"), {childList:true, subtree:true});
 
+/* A single offline illustration for the masthead. Clock time selects the sky.
+   CSS supplies the ink independently, so a dark phone still gets sunrise. */
+function woodlandPeriod(hour){
+  return hour < 4 ? "night" : hour < 12 ? "morning" : hour < 17 ? "day" : "evening";
+}
+function drawWoodland(){
+  const scene=$("#woodland");
+  const period=woodlandPeriod(new Date().getHours());
+  if (scene.getAttribute("data-period")===period) return;
+  scene.setAttribute("data-period",period);
+  $("#greeting").textContent=({morning:"Good morning",day:"Good afternoon",evening:"Good evening",night:"Tonight"})[period];
+  scene.innerHTML="";
+  const node=(tag,attrs)=>{
+    const n=document.createElementNS("http://www.w3.org/2000/svg",tag);
+    for(const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
+    scene.append(n);
+  };
+  const path=(d,w=.65,fill="none",opacity=1)=>node("path",{d,fill,stroke:"currentColor","stroke-width":w,opacity});
+  const paper="var(--color-bg)";
+  let seed=83;
+  function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+  if (period==="morning" || period==="day"){
+    const y=period==="morning"?47:23;
+    for(let i=0;i<=32;i++){
+      const a=Math.PI*i/32, r=15+rand()*(y===47?30:7);
+      path("M"+(89+13*Math.cos(a))+" "+(y-13*Math.sin(a))+"L"+(89+r*Math.cos(a))+" "+(y-r*Math.sin(a)),.55);
+    }
+    node("circle",{cx:89,cy:y,r:11,fill:paper,stroke:"currentColor"});
+  }else{
+    path("M94 9A13 13 0 1 0 106 29A14 14 0 0 1 94 9Z",.7,"currentColor");
+    for(const [x,y] of [[28,25],[51,10],[66,29],[124,14],[137,26],[108,6],[14,39]])
+      path("M"+x+" "+(y-2.5)+"l.6 2 2 .5-2 .5-.6 2-.6-2-2-.5 2-.5Z",.4,"currentColor");
+  }
+  // Hatching follows successive ridges and the meanders of the river.
+  for(let j=0;j<3;j++){
+    const ridge=x=>51+8*j+5*Math.sin(x/24+j*2)+1.3*Math.cos(x/9+j)-Math.max(0,x-116)*.17;
+    let d="M0 96";
+    for(let x=0;x<=220;x+=2) d+="L"+x+" "+(ridge(x)+rand()*.9).toFixed(1);
+    path(d+"V96Z",.8,paper);
+    let cuts="";
+    for(let x=1;x<218;x+=1.65) cuts+="M"+x+" "+(ridge(x)+1).toFixed(1)+"l-2 "+(1+rand()*6).toFixed(1);
+    path(cuts,.45,"none",.88);
+  }
+  function fir(x,y,h){
+    let d="M"+x+" "+y+"v-"+h;
+    for(let i=1;i<25;i++){
+      const f=i/28, width=h*(.014+.16*f);
+      for(const side of [-1,1]){
+        const a=side*width*(.5+.5*rand()), b=h*(.035+rand()*.046);
+        d+="M"+x+" "+(y-h+f*h).toFixed(1)+"l"+a.toFixed(1)+" "+b.toFixed(1)+"l"+(-a*.54).toFixed(1)+" -.4";
+      }
+    }
+    path(d,h>40?1:.62);
+  }
+  for(let i=0;i<28;i++) fir(124+i*3.5,65-i*.28,6+rand()*14);
+  path("M0 67Q52 66 110 69Q30 73 118 79Q132 83 55 96H0Z",1,paper);
+  path("M220 62Q172 61 119 71Q90 73 146 78Q182 83 126 96H220Z",1,paper);
+  for(let i=0;i<80;i++){
+    const y=68+rand()*28;
+    path("M"+(rand()*65).toFixed(1)+" "+y.toFixed(1)+"l12 -1M"+(158+rand()*60).toFixed(1)+" "+y.toFixed(1)+"l-10 2",.6);
+  }
+  for(const [x,y,h] of [[31,71,19],[48,70,11],[20,74,30],[145,69,26],[174,76,61],[159,74,45],[211,84,58],[192,83,80],[10,80,33]]) fir(x,y,h);
+  path("M82 72h19m-10 3h17m-2 2h11m5 4h19m-33 4h26m-26 3h10m-33 3h42",.65);
+}
+
 function render(tab){
   if (!tab) tab = document.querySelector("nav.tabs button.active").dataset.tab;
+  $("#masthead").classList.toggle("compact",tab!=="diary" || !!editing);
   $("#hdrSub").textContent = headerSub();
   if (tab==="diary") renderDiary();
   if (tab==="chart") renderChart();
@@ -1378,8 +1497,8 @@ function render(tab){
 }
 function headerSub(){
   const n = sortedEntries().length;
-  const who = cur().settings.initials ? "Child: "+cur().settings.initials+" · " : "";
-  return who + (n ? n + (n===1?" night":" nights") + " recorded" : "Track your child's sleep, night by night");
+  const who = cur().settings.initials;
+  return [who, n ? n+(n===1?" night":" nights")+" saved" : "Setup"].filter(Boolean).join(" · ");
 }
 
 /* ---------- native: daily reminder notification ----------
@@ -1846,6 +1965,7 @@ function rightNowCard(){
         "Finish last night"),
       el("div",{class:"hint"},"Add when "+(reporter()==="teen" ? "you" : (ini||"your child"))+" fell asleep, any wakings, and wake-up time."));
   }
+  if (h>=17 && !openNap) btns.reverse(); // lights out before optional nap
   btns.forEach(([label, fn], i)=>
     card.append(el("button",{class: i === 0 && !finish && !onTop ? "btn-primary" : "btn-secondary",style:"width:100%;margin-top:8px",onclick:fn}, label)));
   lines.forEach(r=> card.append(r));
@@ -1860,6 +1980,7 @@ function liveTick(full){
   if (!state || editing || rnEdit || document.visibilityState === "hidden") return;
   const v = $("#view-diary");
   if (!v.classList.contains("active")) return;
+  drawWoodland();
   const f = document.activeElement;
   if (f && f.matches && f.matches("input,select,textarea")) return;
   if (full || diaryDay!==isoToday()){ renderDiary(); return; }
@@ -2011,7 +2132,8 @@ function progressCard(a){
   const last=a.toEnter===a.end;   /* the final morning */
   const title=!a.finished ? "Your sleep diary" : last ? "One last morning" :
     hasData ? "Your diary is ready to share" : "Your tracking period has ended";
-  box.append(el("h2",null,title),el("b",null,a.recorded+" of "+a.nights+" nights recorded"));
+  box.append(el("h2",null,a.toEnter && !last ? "How was last night?" : title));
+  const count=el("b",null,a.recorded+" of "+a.nights+" nights recorded");
   if (a.toEnter){
     const started=!liveEmpty(liveDraft(a.toEnter,false));
     box.append(el("button",{class:"btn-primary",onclick:()=>{
@@ -2021,6 +2143,7 @@ function progressCard(a){
         skipMap()[a.toEnter]=new Date().toISOString(); saveState(); renderDiary(); toast("Skipped. You can still fill it in later.");
       }},"I don’t remember last night"));
   }
+  box.append(count);
   if (a.finished && hasData) box.append(el("p",null,notSeen),shareBtn(last?"btn-secondary":"btn-primary"));
   if (baseline && a.start===isoToday()) box.append(el("div",{class:"hint"},"Last night is saved as baseline. Night 1 starts tonight."));
   else if (a.start>isoToday()) box.append(el("div",{class:"hint"},"Night 1 is "+fmtDate(a.start)+"."));
@@ -2032,7 +2155,7 @@ function progressCard(a){
     grid.append(el("span",{class:"cell "+status.replace(" ",""),title:fmtDate(d)+" · "+status,"aria-label":fmtDate(d)+" "+status,role:"img"},
       recorded?"✓":status==="Missing"?"–":String(Number(d.slice(-2)))));
   });
-  if (a.nights<=28) box.append(grid,el("div",{class:"hint"},"✓ Recorded"+(a.missing?" · – Missing":"")+(a.toEnter?" · Outlined: last night, to enter":"")));
+  if (a.nights<=28) box.append(grid,el("div",{class:"hint"},"✓ Recorded"+(a.missing?" · – Missing":"")+(a.toEnter?" · Double ring: last night, to enter":"")));
   else box.append(el("progress",{max:a.nights,value:a.recorded,"aria-label":"Nights recorded"}));
   if (a.finished){
     if (hasData) box.append(el("button",{class:"btn-ghost",onclick:()=>switchTab("chart")},"Review my sleep chart"));
@@ -2050,6 +2173,8 @@ function progressCard(a){
 let diaryDay;
 function renderDiary(){
   diaryDay=isoToday();
+  $("#masthead").classList.toggle("compact",!!editing);
+  drawWoodland();
   const v = $("#view-diary"); v.innerHTML = "";
   if (dataTooNew) v.append(el("div",{class:"warnmsg",role:"alert",style:"display:block"},
     "This copy of the app is out of date. Close the app all the way and open it again to update it. Until then, nothing you enter will be saved."));
@@ -2075,6 +2200,15 @@ function renderDiary(){
   /* back after a gap (last night and at least one more recent night have no
      entry): the catch-up list goes first (above the install and backup nudges), newest night first */
   const assignment=assignmentStats(), yesterday=addDays(isoToday(),-1);
+  /* At bedtime put live tracking first once yesterday is accounted for.
+     Keep morning entry, setup and end-of-assignment sharing in their usual order. */
+  let rn = rightNowCard();
+  const hour = liveNow().getHours();
+  if (rn && (hour >= 17 || hour < 4) && assignment && !assignment.finished &&
+      !assignment.toEnter && !cur().assignment.continued && !setupOpen && sortedEntries().length){
+    v.append(rn);
+    rn = null;
+  }
   const addLast = el("button",{class:assignment && !cur().assignment.continued && cur().entries[yesterday] ? "btn-secondary" : "btn-primary",style:"width:100%;margin-bottom:12px",onclick:()=>{
     editing="__new__"; renderDiary();
   }},"+ Add last night");
@@ -2107,9 +2241,6 @@ function renderDiary(){
       el("div",null, el("button",{class:"btn-secondary",onclick:()=>{ switchTab("share"); const section=$("#advancedShare"); section.open=true; $("#backupCard").scrollIntoView({block:"start"}); }},"Back up now"))
     ));
   }
-
-  /* Build Right now before checking for active drafts, since it prunes old ones. */
-  const rn = rightNowCard();
 
   /* child / setup card */
   const ids = Object.keys(state.children);
@@ -2914,6 +3045,7 @@ function checklistPast(label){
 /* ---------- chart (Mindell-style shaded log, noon -> noon) ----------
    Shared by the Chart tab and the print report. Colors come from CSS
    classes so they follow the light/dark theme (and print palette). */
+let chartSequence=0;
 function buildChartSVG(entries, opts){
   /* W must fit inside the content column (main max-width minus card
      padding) so the full noon-to-noon axis is visible without horizontal
@@ -2943,15 +3075,20 @@ function buildChartSVG(entries, opts){
   if (!pv){ svg.setAttribute("width", W); svg.setAttribute("height", H); }
   svg.setAttribute("class","sleepchart");
   svg.setAttribute("role","img");
-  svg.setAttribute("aria-label","Sleep chart: one row per day from noon to noon; dark bars are night sleep, light bars are naps. The same data appears as a table in the Summary tab.");
+  svg.setAttribute("aria-label","Sleep chart: one row per day from noon to noon; solid bars are night sleep, striped bars are naps. The same data appears as a table in the Summary tab.");
   if (!pv) svg.style.maxWidth = "none";
-  else svg.setAttribute("aria-label","Preview of this night from noon to noon: dark bars are night sleep, light bars are naps.");
+  else svg.setAttribute("aria-label","Preview of this night from noon to noon: solid bars are night sleep, striped bars are naps.");
   function S(tag, attrs, text){
     const n = document.createElementNS(NS, tag);
     for (const k in attrs) n.setAttribute(k, attrs[k]);
     if (text!=null) n.textContent = text;
     return n;
   }
+  const hatchId="nap-hatch-"+(++chartSequence);
+  const defs=S("defs",{}), hatch=S("pattern",{id:hatchId,width:5,height:5,patternUnits:"userSpaceOnUse"});
+  hatch.append(S("rect",{width:5,height:5,fill:"var(--brand-accent-border)"}),
+    S("path",{d:"M-1 1L1 -1M0 5L5 0M4 6L6 4",stroke:"var(--color-link)","stroke-width":1.2}));
+  defs.append(hatch); svg.append(defs);
   const labels = ["Noon","2p","4p","6p","8p","10p","Mid","2a","4a","6a","8a","10a","Noon"];
   for (let i=0;i<=12;i++){
     const gx = x(i*120);
@@ -2971,11 +3108,12 @@ function buildChartSVG(entries, opts){
       if (t) [t.bed, t.wake].forEach(m=>{
         if (m==null) return;
         const tx = x(((m-720)%1440+1440)%1440);
+        tickEls.push(S("line",{class:"target-edge",x1:tx,y1:y+1,x2:tx,y2:y+ROWH-1}));
         tickEls.push(S("line",{class:"c-target",x1:tx,y1:y+1,x2:tx,y2:y+ROWH-1}));
       });
     }
     (napsByRow[e.date]||[]).forEach(p=>{
-      svg.append(S("rect",{class:"c-nap",x:x(p.a),y:y+3,width:x(p.b)-x(p.a),height:ROWH-6,rx:2}));
+      svg.append(S("rect",{class:"c-nap",style:"fill:url(#"+hatchId+")",x:x(p.a),y:y+3,width:x(p.b)-x(p.a),height:ROWH-6,rx:2}));
     });
     if (!c.valid) return;
     /* the row ends at the next noon: a late sleeper's sleep after that is cut
@@ -2992,7 +3130,7 @@ function buildChartSVG(entries, opts){
     });
     if (c.unknownWake){
       svg.append(S("line",{x1:x(edge(c.on)),x2:x(edge(c.wk)),y1:y+ROWH/2,y2:y+ROWH/2,
-        stroke:"#666","stroke-dasharray":"4 3","stroke-width":2}));
+        class:"c-unknown","stroke-dasharray":"4 3","stroke-width":2}));
       segs=[];
     }
     segs.forEach(([s0,s1])=>{
@@ -3091,6 +3229,7 @@ function buildTimingSVG(s){
     const half = nDays > 1 ? Math.min(step*0.42, 14) : 14;
     days.forEach((d,i)=>{
       if (d[targetKey]==null) return;
+      svg.append(S("line",{class:"target-edge",x1:xOf(i)-half,y1:yOf(d[targetKey]),x2:xOf(i)+half,y2:yOf(d[targetKey])}));
       svg.append(S("line",{class:"t-target",x1:xOf(i)-half,y1:yOf(d[targetKey]),x2:xOf(i)+half,y2:yOf(d[targetKey])}));
     });
     series.forEach(sr=>{
