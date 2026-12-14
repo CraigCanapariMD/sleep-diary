@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-8nLCHtww4pA1Y1ulHcXNvVw+EOUu+AjoqLrZNXRu1Is='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-RWADWT/s5VcX1sbExe3vZkn1o7wPvaRtNQwHRHsrvjU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1459,7 +1459,7 @@ function installBanner(){
     }},"Install app"));
   } else if (isiOS){
     if (!started) b.append(el("div",{class:"hint",style:"margin-top:6px"},
-      "Tap the Share button (the square with an arrow, at the bottom of Safari), scroll down, and choose “Add to Home Screen.” Then close Safari and open the new icon before you enter anything. The two do not share a diary."));
+      "At the bottom of Safari, tap ••• and then Share. (On some iPhones, tap the square with an arrow.) Tap View More or scroll down, then tap “Add to Home Screen” and “Add.” Don’t use the Share tab in this diary. Then close Safari and open the new icon before you enter anything. The two do not share a diary."));
     /* iOS gives the installed app its own storage container — nights logged
        in Safari do NOT appear in it. Backup file is the bridge. */
     if (started){
@@ -3535,38 +3535,23 @@ function printReport(){
   window.print();
 }
 
-/* One short line per night for the MyChart summary. Kept tight because some
-   health systems cap a message at 1,000 to 1,500 characters. Plain characters
-   only: message boxes don't line up columns, and some drop symbols. Every date in the range gets a line or is counted in one. */
-const BRIEF_MAX_LINES = 31;
-function briefNights(a, entries){
-  const at = t=> clockFromHM(t).replace(" AM","a").replace(" PM","p");
-  const len = m=>{ m = Math.round(m); return m < 60 ? m+"m" : Math.floor(m/60)+"h"+(m%60 ? m%60+"m" : ""); };
-  const md = d=> Number(d.slice(5,7))+"/"+Number(d.slice(8));
-  const today = isoToday(), by = {}, lines = [];
-  entries.forEach(e=>{ by[e.date] = e; });
-  let from = a ? a.start : entries[0].date;
-  const end = a ? (a.end < today ? a.end : addDays(today,-1)) : entries[entries.length-1].date;
-  const all = end >= from ? daysFrom(from,end)+1 : 0;
-  if (all > BRIEF_MAX_LINES) from = addDays(end, 1-BRIEF_MAX_LINES);
-  const dates = [];
-  if (a && by[addDays(a.start,-1)] && all <= BRIEF_MAX_LINES) dates.push(addDays(a.start,-1));
-  for (let d=from; d<=end; d=addDays(d,1)) dates.push(d);
-  if (a) entries.forEach(e=>{ if (e.date > end && !dates.includes(e.date)) dates.push(e.date); });
+/* "12/14-12/16, 12/21": runs of dates joined, so the message stays short.
+   The nights themselves are in the PDF, which goes with the message. */
+const BRIEF_MAX_DATES = 12;
+function dateRuns(dates){
+  const md = d=> Number(d.slice(5,7))+"/"+Number(d.slice(8)), runs = [];
   dates.forEach(d=>{
-    const e = by[d], c = e && computeNight(e), tag = md(d)+(a && d < a.start ? " baseline" : "")+": ";
-    if (!c || !c.valid){
-      lines.push(tag+(a && d === a.toEnter ? "not entered yet" : skipMap()[d] && !isAutoSkip(skipMap()[d]) ? "MISSING (don't remember)" : "MISSING"));
-      return;
-    }
-    lines.push(tag+[at(e.lightsOut), at(e.onset), at(e.wake)].join(", ")+", "
-      + (!c.timesOk ? "times don't fit, not calculated"
-        : c.unknownWake ? "unknown, unknown" : len(c.waso)+", "+len(c.tst)));
+    const last = runs[runs.length-1];
+    if (last && addDays(last[1],1) === d) last[1] = d; else runs.push([d,d]);
   });
-  if (!lines.length) return [];
-  lines.unshift("", "Each night: lights out, asleep, final wake, WASO, total sleep"
-    + (all > BRIEF_MAX_LINES ? " Last "+BRIEF_MAX_LINES+" nights only; see the full report for the rest." : ""));
-  return lines;
+  const shown = runs.slice(0,BRIEF_MAX_DATES).map(([x,y])=> x === y ? md(x) : md(x)+"-"+md(y));
+  return shown.join(", ")+(runs.length > BRIEF_MAX_DATES ? " and others, see the PDF" : "");
+}
+function missedDates(a, entries){
+  if (a) return a.dates.filter(d=> d < isoToday() && d !== a.toEnter && !a.entries.some(e=> e.date === d));
+  const have = new Set(entries.map(e=> e.date)), out = [];
+  if (entries.length) for (let d=entries[0].date; d < entries[entries.length-1].date; d=addDays(d,1)) if (!have.has(d)) out.push(d);
+  return out;
 }
 function buildBriefReport(){
   const a=assignmentStats();
@@ -3577,6 +3562,8 @@ function buildBriefReport(){
   if (a) lines.push("Assigned nights "+a.start+" to "+a.end+": "+a.recorded+" of "+a.nights+" recorded, "+a.missing+" missed"
     +(a.toEnter ? ", last night not entered yet" : "")+(a.finished ? "" : ", "+(a.nights-a.due)+" to come")+"."
     +(a.recorded ? " Logged the next day: "+a.next+" of "+a.recorded+"." : ""));
+  const missed=missedDates(a,entries);
+  if (missed.length) lines.push("Missed nights: "+dateRuns(missed)+".");
   if (!s) return plain(lines.concat("No complete nights in this period.").join("\n"));
   lines.push("Averages, "+s.n+(s.n===1?" night":" nights")+(a ? (s.first<a.start?" including baseline:":":") : " ("+s.first+" to "+s.last+"):"));
   if (s.ok.length){
@@ -3588,18 +3575,27 @@ function buildBriefReport(){
     if (s.teen && s.seBed.n) lines.push("Efficiency from getting into bed "+pct(s.seBed.m)+".");
     if (s.naps.asked) lines.push(s.fullDayCount ? "24-hour sleep "+dur(s.tst24.m)+" ("+s.fullDayCount+(s.fullDayCount===1?" day).":" days).") : "24-hour sleep unknown.");
   }
-  if (s.wakeUnknown) lines.push("Unknown wakings: "+s.wakeUnknown+(s.wakeUnknown===1?" night":" nights")+". Total sleep, WASO and efficiency use "+s.wakeKnown+".");
-  if (s.leftOut.length) lines.push("Left out of averages, times don't fit: "+s.leftOut.length+".");
+  if (s.wakeUnknown) lines.push("Unknown wakings: "+s.wakeUnknown+(s.wakeUnknown===1?" night":" nights")+" ("+dateRuns(s.rows.filter(x=>x.c.unknownWake).map(x=>x.e.date))+"). Total sleep, WASO and efficiency use "+s.wakeKnown+".");
+  if (s.leftOut.length) lines.push("Left out of averages, times don't fit: "+dateRuns(s.leftOut)+".");
   if (s.logging) lines.push(loggingLine(s.logging));
   const noted=entries.filter(e=>(e.notes||"").trim()).length;
-  if (noted) lines.push("Notes on "+noted+(noted===1?" night":" nights")+": see full report.");
-  return plain(lines.concat(briefNights(a,entries)).join("\n"));
+  if (noted) lines.push("Notes on "+noted+(noted===1?" night":" nights")+": see PDF.");
+  return plain(lines.join("\n"));
+}
+/* The print screen is the phone's own, so say which of its buttons saves a file. */
+function pdfSteps(){
+  const attach=" In your MyChart message, attach the PDF and send. If you can’t attach it, email the PDF to the address your clinic gave you.";
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) return "On the print screen, tap the Share button (the square with an arrow), then “Save to Files” and “Save.”"+attach;
+  return "On the print screen, choose “Save as PDF” as the printer."+attach;
 }
 function renderShare(){
   const v = $("#view-share"); v.innerHTML = "";
   const card = el("div",{class:"card"});
   card.append(el("h2",null,"Share with your sleep clinic"),
-    el("p",null,"Your sleep team cannot see your diary until you share it. Copy the summary, paste it into MyChart, then send the message."));
+    el("p",null,"Your sleep team cannot see your diary until you share it. "+(IS_NATIVE
+      ? "Copy the summary, paste it into MyChart, then send the message."
+      : "Please send two things: a short message, and the PDF with your sleep chart.")));
+  const step=t=> card.append(el("h3",null,t));
   function copyBox(parent,txt,label,cls){
     const pre=el("pre",{class:cls||"export"},txt);
     parent.append(el("button",{class:"btn-primary",onclick:async()=>{
@@ -3611,9 +3607,14 @@ function renderShare(){
       }
     }},label),pre);
   }
-  if (assignmentStats()) card.append(el("div",{class:"hint"},"The short summary covers the assigned dates and the night before. For later entries, use the full report."));
+  if (!IS_NATIVE) step("1. Copy the message");
+  if (assignmentStats()) card.append(el("div",{class:"hint"},"The short summary covers the assigned dates and the night before. Later nights are in the PDF."));
   copyBox(card,buildBriefReport(),"Copy short summary for MyChart","export wrap");
-  if (!IS_NATIVE) card.append(el("button",{class:"btn-secondary",onclick:printReport},"Print / save PDF with chart (all nights)"));
+  if (!IS_NATIVE){
+    step("2. Save the PDF and attach it");
+    card.append(el("button",{class:"btn-secondary",onclick:printReport},"Print / save PDF with chart (all nights)"),
+      el("div",{class:"hint"},pdfSteps()));
+  }
   const full=el("details",null,el("summary",null,"Full report with notes (all nights)"));
   copyBox(full,buildTextReport(),"Copy full report");
   card.append(full);

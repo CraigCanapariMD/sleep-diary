@@ -294,7 +294,7 @@ test("a waking with no length points to Not sure and Notes",()=>{
   a.answerConfirm(true); f.button("Not sure").click();
   assert.match(f.textContent,/Tell us what you know in Notes/);
 });
-test("the short summary lists every assigned night and stays under 1,500 characters",()=>{
+test("the short summary is statistics plus missed and unknown dates, and stays short",()=>{
   const list=[]; const pad=n=>String(n).padStart(2,"0");
   for(let i=0;i<15;i++){
     const d="2026-12-"+pad(12+i); if(i===4||i===9) continue;
@@ -304,16 +304,28 @@ test("the short summary lists every assigned night and stays under 1,500 charact
   }
   const a=visit(list,"2026-12-27T08:00:00"); start(a);
   a.state.children.c1.skipped={"2026-12-16":"2026-12-17T08:00:00"};
-  const t=a.fn("buildBriefReport")(), nights=t.split("\n").filter(l=>/^12\/\d+/.test(l));
-  assert.equal(nights.length,15);
-  assert.match(t,/^12\/12 baseline: 8:05p, 8:30p, 6:20a, 25m, 9h25m$/m);
-  assert.match(t,/^12\/15: 8:08p, 8:33p, 6:23a, unknown, unknown$/m);
-  assert.match(t,/^12\/16: MISSING \(don't remember\)$/m);
-  assert.match(t,/^12\/21: MISSING$/m);
+  const t=a.fn("buildBriefReport")();
+  assert.match(t,/^Missed nights: 12\/16, 12\/21\.$/m);
+  assert.match(t,/^Unknown wakings: 2 nights \(12\/15, 12\/23\)\./m);
+  assert.doesNotMatch(t,/^12\//m);
   assert.match(t,/Variability \(SD\): sleep onset \d+ min, wake time \d+ min/);
   assert.match(t,/Notes on 1 night/);
   assert.doesNotMatch(t,/cold|NaN|undefined/);
   assert.match(t,/^[\x0a\x20-\x7e]*$/,"plain characters only");
-  assert.ok(t.length<1500,"length "+t.length);
+  assert.ok(t.length<700,"length "+t.length);
   if (process.env.SHOW) console.log(t.length+"\n"+t);
+});
+test("missed dates in the short summary are joined into runs, and last night waits",()=>{
+  const a=visit([night("2026-12-12"),night("2026-12-13"),night("2026-12-17")],"2026-12-20T08:00:00"); start(a);
+  assert.match(a.fn("buildBriefReport")(),/^Missed nights: 12\/14-12\/16, 12\/18\.$/m);
+  a.setNow("2026-12-27T08:00:00");
+  a.state.children.c1.skipped={"2026-12-26":"2026-12-27T08:00:00"};
+  assert.match(a.fn("buildBriefReport")(),/^Missed nights: 12\/14-12\/16, 12\/18-12\/26\.$/m);
+});
+test("the Share screen asks for the message and the PDF",()=>{
+  const a=visit([night("2026-12-12")],"2026-12-27T08:00:00"); start(a);
+  a.fn("renderShare")();
+  const t=a.document.querySelector("#view-share").textContent;
+  assert.match(t,/two things/); assert.match(t,/1\. Copy the message/); assert.match(t,/2\. Save the PDF and attach it/);
+  assert.match(t,/email the PDF to the address your clinic gave you/);
 });
