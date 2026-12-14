@@ -50,7 +50,8 @@ test("starting tonight creates no skipped or saved night and preserves access", 
   app.view().button("Cancel").click();
   app.setNow("2026-12-14T08:00:00");
   app.fn("renderDiary")();
-  assert.match(app.view().textContent,/Start with last night/);
+  assert.match(app.view().textContent,/0 of 14 nights recorded/);
+  assert.ok(app.view().button("+ Add last night"));
 });
 
 test("a first live draft keeps Finish last night and its form guidance", () => {
@@ -139,12 +140,12 @@ test("starting tonight offers the reminder until it is set, and Setup still fold
 test("the report leaves the first saved entry out of the next-day count", () => {
   const app = loadApp();
   const n = (date, loggedAt) => ({date,lightsOut:"20:00",onset:"20:30",wake:"06:30",outOfBed:"06:45",awakenings:[],naps:[],notes:"",loggedAt});
-  const first = n("2026-12-12","2026-12-13T19:00:00Z");
+  const first = n("2026-12-12","2026-12-13T14:00:00");
   app.fresh([first]);
   let st = app.fn("computeSummary")().logging;
   assert.equal(st.stamped,0);
   assert.match(app.fn("loggingLine")(st),/First entry .* not counted.*No later nights/);
-  app.fresh([first, n("2026-12-13","2026-12-14T15:00:00Z")]);
+  app.fresh([first, n("2026-12-13","2026-12-14T08:00:00")]);
   const s = app.fn("computeSummary")();
   assert.equal(s.n,2);
   assert.match(app.fn("loggingLine")(s.logging),/^1 of 1 later night logged the next day/);

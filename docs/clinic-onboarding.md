@@ -7,12 +7,13 @@
 | Ask or do | What to look for |
 |---|---|
 | “Who will actually fill this out each morning?” | Use that person’s phone. For teen self-report, have the teen operate it. Decide who records nights across households and how other caregivers will relay information. Separate phones do not sync. |
-| “Will you be using this phone for the next two weeks?” | If the intended recorder is absent, give them the link and written dates. Have them use the assigned start date when setting up. Offer paper if the device, language, vision, dexterity or sharing workflow makes the app a poor fit. |
+| “Will you be using this phone for the next two weeks?” | If the intended recorder is absent, give them the link and written dates. Have them set the assigned first evening under **How long to track**. Offer paper if the device, language, vision, dexterity or sharing workflow makes the app a poor fit. |
 | Open the clinic link in the regular browser. | Avoid a temporary in-app browser or private browsing. Check that the screen is the real empty diary or the family’s existing diary. Never put patient information in the sample demo. |
-| Install before entering anything, if the family wants an icon. | On iPhone, use Safari → Share → Add to Home Screen. On Android, use the browser’s install or home-screen option. Leave the browser and **open the new icon**. If staying in a browser, use the same browser each day. |
-| Set initials, age group, recorder and length. | The usual assignment is **14 nights starting tonight**. Returning families may have an open-ended diary. Check the dates. Use Change first evening in Setup to adjust the date. |
+| **Install it on the Home Screen before entering anything. This is the usual way to start.** | On iPhone, use Safari → Share → Add to Home Screen. On Android, use the browser’s install or home-screen option. Leave the browser and **open the new icon**. The icon is easier to find each morning. Safari may also clear a website’s saved data after about a week of use without opening that site, so a family who stays in the browser and lapses could lose the diary. |
+| Browser fallback | If the icon can’t be added or the family declines, tap **Use this browser instead**. Use the same browser every day, never private browsing, and stress opening the diary at least every few days. |
+| Set initials, age group, recorder and length. | The line under **How long to track** should read **14 nights, starting tonight**. Tap it to change the length or the first evening, up to 90 days ahead. For a family whose earlier period has ended, share that diary first, then tap **start again** and choose a new first evening. |
 
-If last night was already entered in Safari and the new icon looks empty, return to Safari first. Keep using the original browser or use Share → Advanced → Save backup file there, then Restore from file under the icon. Verify dates and entries before switching. Backups can include other children. Never ask a family to send a backup as a clinical report.
+If last night was already entered in Safari and the new icon looks empty, return to Safari first. Keep using the original browser or use Share → Advanced → Save backup file there, then Restore from file under the icon. If the icon has no saved nights, it takes the assigned dates from the backup. Verify dates and entries before switching. Backups can include other children. Never ask a family to send a backup as a clinical report.
 
 ## Clinician demonstration
 
@@ -22,9 +23,9 @@ If last night was already entered in Safari and the new icon looks empty, return
 
 1. Let the family tap **Add last night**. Ask which evening the entry belongs to. Use the evening it started, even when sleep began after midnight.
 2. Ask when they tried to sleep and when they actually fell asleep. Then distinguish waking for the day from getting up. On a later day, check all four copied times. The family can keep identical times when they are accurate.
-3. Have the recorder select **No**, **Yes** or **Not sure**. “No” means no known waking. “Yes” opens a row for time and minutes awake. “Not sure” keeps timing without inferring uninterrupted sleep. For a known waking, use a reasonable estimate if possible. If details cannot be estimated, use Not sure and explain what is known in Notes.
+3. Have the recorder select **No**, **Yes** or **Not sure**. “No” means no known waking. “Yes” opens a row for time and minutes awake. “Not sure” keeps timing without inferring uninterrupted sleep. For a known waking, use a reasonable estimate if possible. If details cannot be estimated, use Not sure and write what is known in Notes, such as “woke twice.” The short summary says when there are notes. The full report shows them.
 4. Enter naps from the day before bedtime as applicable. Save. Show the recorded night and point out why the counter still says **0 of 14**. If last night cannot be recalled, choose **Start tonight instead**. Never invent a practice night.
-5. Offer **Set a morning reminder**. Choose a realistic time, save the calendar event, then verify the event, alert and final date **in Calendar**. Opening calendar setup does not prove it was saved. A changed assignment cannot edit an existing calendar event. Remove the old series before replacing it.
+5. Offer **Set a morning reminder**. Choose a realistic time, save the calendar event, then verify the event, alert and final date **in Calendar**. Opening calendar setup does not prove it was saved. If it wasn’t, tap **Reminder not in your calendar? Set it again**. Google Calendar adds a second series if the first one was saved, so look there first. A changed assignment cannot edit an existing calendar event. Remove the old series before replacing it.
 6. Close and reopen from the intended icon or browser. Have the family find the correct child and saved entry unaided. If there is a problem, resolve it before they leave.
 
 **Teach-back before checkout**
@@ -35,10 +36,11 @@ Look for reopening the same diary, checking rather than blindly accepting times,
 
 ## At home and at return
 
-- Each morning, open the same diary soon after getting up. Bedtime and nap buttons are optional. A live tap is a draft. Finish and save the night the next morning.
-- If a night is missed, enter it only if remembered. Otherwise choose **Don’t remember**. Keep going. A partial diary can still be useful.
-- On the last morning, finish the last night first. **Share with my sleep team** opens sharing options. **Copy short summary for MyChart** copies text. Paste, review and send it in the agreed conversation. The team receives nothing automatically. If a chart is requested, use the web PDF option and check the date range and notes before sharing.
-- If using **Continue recording**, the assigned dates stay fixed. The full report includes later nights. The short report still covers the assignment and the preceding night.
+- Each morning, open the same diary soon after getting up. The button for last night is at the top. Last night counts as missed only after that day is over. Bedtime and nap buttons are optional. A live tap is a draft. Finish and save the night the next morning.
+- If a night is missed, enter it only if remembered. Otherwise choose **I don’t remember last night**, or **Don’t remember** beside an earlier night. Keep going. A partial diary can still be useful.
+- On the last morning, finish the last night first. **Share with my sleep team** opens sharing options. **Copy short summary for MyChart** copies averages, night-to-night variability and one short line per night, with missing and unknown values named. Paste, review and send it in the agreed conversation. The team receives nothing automatically. If a chart is requested, use the web PDF option and check the date range and notes before sharing.
+- After the final morning, **Share with my sleep team** is the main button even if the last night was missed.
+- If using **Continue recording**, the assigned dates stay fixed and the button to share them stays on the Diary tab. The full report includes later nights. The short report still covers the assignment and the preceding night.
 - At follow-up, ask for the diary even if incomplete. If no report arrived, ask whether the family can open it on the phone. Distinguish a failure to record from a failure to transmit.
 
 ## Worked example

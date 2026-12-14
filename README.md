@@ -68,7 +68,7 @@ version on their next online open.
 >
 > First evening ______   Last evening ______   Send on ______   Send to ______
 >
-> 1. Use the phone of the person keeping the diary. Scan the clinic code. To use a home-screen icon, add it and open it **before entering anything**. On iPhone the icon and Safari have separate diaries. Always return the same way.
+> 1. Use the phone of the person keeping the diary. Scan the clinic code. **Add the diary to your Home Screen, then open the new icon before entering anything.** On iPhone the icon and Safari have separate diaries. If you can’t add it, tap **Use this browser instead** and open the diary in that same browser every day.
 > 2. Choose the length your team requested, usually 14 nights. Try yesterday’s entry together. It counts in the summary. Tonight is night one. If you cannot remember last night, tap **Start tonight instead**.
 > 3. Choose a morning reminder. Save the calendar event and check the alert. Each morning, tap **Add last night** or **Finish last night**. Check the four times, choose a waking answer and save. Estimates are fine. If you forget a night, leave a gap and keep going.
 > 4. After the last morning entry, tap **Share with my sleep team**. Copy the short summary, paste it into MyChart and send it. If your team wants the chart, use **Print / save PDF** on the web. Check the report before sending.
