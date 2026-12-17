@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-y3ZBi/2MEgDhbpzz6/JqC4G+X6jWVqZF/nMqAulmQwE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-mW1xloEoGG3rpB1dDv9bC++QGAecF4mEdhJosn/zc/4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1722,11 +1722,12 @@ function calDefaultTime(){
   const hm = String(Math.floor(half/60)%24).padStart(2,"0")+":"+String(half%60).padStart(2,"0");
   return hm < CAL_TIMES[0] ? CAL_TIMES[0] : hm > CAL_TIMES[CAL_TIMES.length-1] ? CAL_TIMES[CAL_TIMES.length-1] : hm;
 }
-/* The calendar file is made here, on the phone, so the first reminder is
+/* The calendar file is made on the phone, so the first reminder is
    tomorrow morning (a fixed file on the website would start on a fixed past
    date). The UID depends on the first assigned evening and the time, so adding
-   it again on a later day finds the one event instead of making a second. Works in Safari and in
-   the Home Screen app (iPhone simulator, iOS 26.5). */
+   it again on a later day finds the one event instead of making a second.
+   calIcs() is the reference; the service worker builds the same file
+   (reminderIcs in sw.js, checked by tests/reminder.test.mjs). */
 function reminderAssignment(){
   return cur().assignment?.continued ? null : assignmentStats(proposedAssignment());
 }
@@ -1761,7 +1762,18 @@ function calIcs(hm){
     "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Sleep diary","TRIGGER:PT0M","END:VALARM",
     "END:VEVENT","END:VCALENDAR",""].join("\r\n");
 }
-function calAppleHref(hm){ return "data:text/calendar;charset=utf-8,"+encodeURIComponent(calIcs(hm)); }
+/* A real iPhone ignores a data: calendar link (the button did nothing on
+   Craig's phone, Dec 17, though the simulator had accepted it). This is an
+   ordinary link on the site: the service worker answers it with the file
+   calIcs() describes, and without the worker the site's fixed
+   reminders/HHMM.ics answers (daily, no end date). */
+function calAppleHref(hm){
+  const a = reminderAssignment(), count = reminderCount();
+  return "reminders/"+hm.replace(":","")+".ics?s="+reminderFirst().replace(/-/g,"")
+    + (count===null ? "" : "&n="+count)
+    + "&u="+(a ? a.start.replace(/-/g,"") : "daily")
+    + (a ? "&a=1" : "");
+}
 function calGoogleHref(hm){
   const d = reminderFirst().replace(/-/g,"");
   const t = hm.replace(":","")+"00", end = hmAdd(hm, 5).replace(":","")+"00";

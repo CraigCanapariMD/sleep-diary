@@ -4,6 +4,7 @@
    Run via: npm run build */
 import { rmSync, mkdirSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import vm from "node:vm";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,6 +62,24 @@ function withCsp(html, opts) {
     writeFileSync(join(root, "index.html"), after);
     console.log("index.html: Content-Security-Policy updated");
   } else console.log("index.html: Content-Security-Policy already current");
+}
+
+/* ---- 0b. reminders/HHMM.ics: the Apple Calendar fallback ----
+   The service worker answers reminders/HHMM.ics?s=… with a file made on the
+   phone. These fixed files answer the same link when no worker is running
+   (some in-app browsers, or before it first starts): a daily reminder with
+   no end date. Same builder as the worker (reminderIcs in sw.js), fixed
+   dates so the files only change when the builder does. */
+{
+  const sw = { self: { addEventListener() {}, location: { origin: "https://example.invalid" } }, Response, URL };
+  vm.runInNewContext(readFileSync(join(root, "sw.js"), "utf8"), sw);
+  const dir = join(root, "reminders");
+  mkdirSync(dir, { recursive: true });
+  const times = ["0600", "0630", "0700", "0730", "0800", "0830", "0900", "0930"];
+  for (const t of times)
+    writeFileSync(join(dir, t + ".ics"),
+      sw.reminderIcs(t, { start: "20261218", count: null, uid: "daily", assigned: false }, "20261218T000000Z"));
+  console.log(`reminders/ built (${times.length} calendar files)`);
 }
 
 /* ---- 1. www/ for the native shell ---- */
