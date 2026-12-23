@@ -53,7 +53,7 @@ test("a 14-night diary does not silently exclude a first independent morning",()
 test("calendar reminders end after the last assigned morning, even if added late",()=>{
   const a=visit();
   start(a);
-  assert.match(a.fn("calIcs")("07:30"),/DTSTART:20261214T073000[\s\S]*FREQ=DAILY;COUNT=14/);
+  assert.match(a.fn("calIcs")("07:30"),/DTSTART;TZID=[^:\r]+:20261214T073000[\s\S]*FREQ=DAILY;COUNT=14/);
   assert.match(decodeURIComponent(a.fn("calGoogleHref")("07:30")),/COUNT=14/);
   a.setNow("2026-12-26T22:00:00");
   assert.match(a.fn("calIcs")("07:30"),/COUNT=1\r/);
@@ -231,11 +231,11 @@ test("sharing leads after the final morning and survives Continue recording",()=
 test("a cancelled calendar event can be set again without a second series",()=>{
   const a=visit([night("2026-12-12")]); start(a);
   const uid=()=>a.fn("calIcs")("07:00").match(/UID:.*/)[0], first=uid();
-  a.state.meta.calAddedAt="2026-12-13T14:00:00";
+  a.state.meta.calAddedAt="2026-12-13T14:00:00"; a.state.meta.calTz="America/New_York";
   render(a,"2026-12-16T08:00:00");
   assert.ok(a.view().button("Reminder not in your calendar? Set it again"));
   assert.equal(uid(),first);
-  assert.match(a.fn("calIcs")("07:00"),/DTSTART:20261217T070000[\s\S]*COUNT=11\r[\s\S]*After the last morning\\, share your diary/);
+  assert.match(a.fn("calIcs")("07:00"),/DTSTART;TZID=[^:\r]+:20261217T070000[\s\S]*COUNT=11\r[\s\S]*After the last morning\\, share your diary/);
 });
 test("restoring into an icon with no nights keeps the backup's dates",()=>{
   const src=visit([night("2026-12-12"),night("2026-12-13")],"2026-12-14T08:00:00"); start(src);
@@ -280,7 +280,7 @@ test("a delayed start waits, and reminders begin the morning after it",()=>{
   assert.match(a.view().textContent,/Start on .*Dec 20 instead/);
   const s=a.fn("assignmentStats")();
   assert.deepEqual([s.start,s.end,s.missing,s.toEnter],["2026-12-20","2027-01-02",0,null]);
-  assert.match(a.fn("calIcs")("07:00"),/DTSTART:20261221T070000[\s\S]*COUNT=14\r/);
+  assert.match(a.fn("calIcs")("07:00"),/DTSTART;TZID=[^:\r]+:20261221T070000[\s\S]*COUNT=14\r/);
   assert.match(decodeURIComponent(a.fn("calGoogleHref")("07:00")),/dates=20261221T/);
   assert.equal(render(a,"2026-12-18T08:00:00").includes("Missing"),false);
 });

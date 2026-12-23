@@ -68,7 +68,7 @@ function withCsp(html, opts) {
    The service worker answers reminders/HHMM.ics?s=… with a file made on the
    phone. These fixed files answer the same link when no worker is running
    (some in-app browsers, or before it first starts): a daily reminder with
-   no end date. Same builder as the worker (reminderIcs in sw.js), fixed
+   no end date, in New York time. Same builder as the worker (reminderIcs in sw.js), fixed
    dates so the files only change when the builder does. */
 {
   const sw = { self: { addEventListener() {}, location: { origin: "https://example.invalid" } }, Response, URL };
@@ -78,7 +78,7 @@ function withCsp(html, opts) {
   const times = ["0600", "0630", "0700", "0730", "0800", "0830", "0900", "0930"];
   for (const t of times)
     writeFileSync(join(dir, t + ".ics"),
-      sw.reminderIcs(t, { start: "20261218", count: null, uid: "daily", assigned: false }, "20261218T000000Z"));
+      sw.reminderIcs(t, { start: "20261218", count: null, uid: "daily", assigned: false, tz: "America/New_York" }, "20261218T000000Z"));
   console.log(`reminders/ built (${times.length} calendar files)`);
 }
 
