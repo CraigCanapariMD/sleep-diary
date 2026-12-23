@@ -7,7 +7,7 @@
      and run the build after ANY change to the app script below, or the app will
      refuse to run its own code. No outside hosts are allowed unless
      GOOGLE_CLIENT_ID is set, in which case the build adds Google's. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-mW1xloEoGG3rpB1dDv9bC++QGAecF4mEdhJosn/zc/4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ex/oiGGN7QZx58nqtL+tMNceOTax2j48qyLj+6x84sw=' 'sha256-QXSqgxlPmmqOaQ3vW5Le+90P1pNZqEzh7zbk3KXCFNA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1722,6 +1722,61 @@ function calDefaultTime(){
   const hm = String(Math.floor(half/60)%24).padStart(2,"0")+":"+String(half%60).padStart(2,"0");
   return hm < CAL_TIMES[0] ? CAL_TIMES[0] : hm > CAL_TIMES[CAL_TIMES.length-1] ? CAL_TIMES[CAL_TIMES.length-1] : hm;
 }
+/* ---- time zone for the reminder (2.11.2) ----
+   The event names the phone's time zone, so the alert rings at the clock
+   time the family picked. Before 2.11.2 the start had no zone, and a real
+   iPhone read it as UTC: a 7:00 AM reminder rang at 2:00 AM in New York
+   (Craig's phone, Dec 23, 2026). The VTIMEZONE block gives the zone's
+   offsets and daylight-saving changes, taken from the phone's own time zone
+   data (Intl), for the year before through the year after the first
+   reminder. Keep these helpers identical to the copies in index.html;
+   tests/reminder.test.mjs checks that the two files match. */
+const TZ_FALLBACK = "America/New_York";
+function validZone(tz) {
+  if (typeof tz !== "string" || !/^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/.test(tz)) return false;
+  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch (e) { return false; }
+}
+function phoneZone() {
+  let tz = null;
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
+  return validZone(tz) ? tz : TZ_FALLBACK;
+}
+const TZ_FMT = {};
+function tzOffset(tz, ms) {                          /* minutes east of UTC at instant ms */
+  const f = TZ_FMT[tz] || (TZ_FMT[tz] = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23",
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }));
+  const p = {};
+  for (const x of f.formatToParts(ms)) p[x.type] = Number(x.value);
+  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(ms / 1000) * 1000) / 60000);
+}
+function vtimezone(tz, year) {
+  const two = n => String(n).padStart(2, "0");
+  const off = m => (m < 0 ? "-" : "+") + two(Math.floor(Math.abs(m) / 60)) + two(Math.abs(m) % 60);
+  const local = ms => { const d = new Date(ms);
+    return d.getUTCFullYear() + two(d.getUTCMonth() + 1) + two(d.getUTCDate()) + "T" + two(d.getUTCHours()) + two(d.getUTCMinutes()) + "00"; };
+  const DAY = 86400000, MIN = 60000, from = Date.UTC(year - 1, 0, 1), to = Date.UTC(year + 2, 0, 1);
+  const first = tzOffset(tz, from), changes = [];
+  let prev = first;
+  for (let t = from + DAY; t <= to; t += DAY) {
+    const now = tzOffset(tz, t);
+    if (now === prev) continue;
+    let lo = t - DAY, hi = t;                         /* the change is in (lo, hi] */
+    while (hi - lo > MIN) {
+      const mid = lo + Math.floor((hi - lo) / MIN / 2) * MIN;
+      if (tzOffset(tz, mid) === prev) lo = mid; else hi = mid;
+    }
+    changes.push([hi, prev, now]);
+    prev = now;
+  }
+  const std = Math.min(first, ...changes.map(c => c[2]));
+  const kind = m => m === std ? "STANDARD" : "DAYLIGHT";
+  const out = ["BEGIN:VTIMEZONE", "TZID:" + tz,
+    "BEGIN:" + kind(first), "DTSTART:19700101T000000", "TZOFFSETFROM:" + off(first), "TZOFFSETTO:" + off(first), "END:" + kind(first)];
+  for (const [at, a, b] of changes)
+    out.push("BEGIN:" + kind(b), "DTSTART:" + local(at + a * MIN), "TZOFFSETFROM:" + off(a), "TZOFFSETTO:" + off(b), "END:" + kind(b));
+  out.push("END:VTIMEZONE");
+  return out;
+}
 /* The calendar file is made on the phone, so the first reminder is
    tomorrow morning (a fixed file on the website would start on a fixed past
    date). The UID depends on the first assigned evening and the time, so adding
@@ -1748,14 +1803,22 @@ function calNote(){
   return "Use the same diary icon or browser. Tap Add last night."
     + (reminderAssignment() ? " After the last morning, share your diary with your sleep team." : "");
 }
+/* One event per phone: the same UID every time, so adding the reminder
+   again (new time, new dates) can replace the old event rather than add a
+   second. A random token: it says nothing about the child or the clinic. */
+function calUid(){
+  if (!/^[a-z0-9]{10}$/.test(state.meta.calUid||""))
+    state.meta.calUid = Array.from({length:10},()=>"abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random()*36)]).join("");
+  return state.meta.calUid;
+}
 function calIcs(hm){
   const hhmm = hm.replace(":",""), start = reminderFirst().replace(/-/g,"");
-  const a = reminderAssignment();
+  const tz = phoneZone();
   const stamp = new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z");
   return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Pediatric Sleep Diary//Daily reminder//EN",
-    "CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
-    "UID:sleep-diary-reminder-"+(a ? a.start.replace(/-/g,"") : "daily")+"-"+hhmm+"@pediatric-sleep-diary",
-    "DTSTAMP:"+stamp, "DTSTART:"+start+"T"+hhmm+"00", "DURATION:PT5M",recurrence(),
+    "CALSCALE:GREGORIAN","METHOD:PUBLISH",...vtimezone(tz, Number(start.slice(0,4))),"BEGIN:VEVENT",
+    "UID:sleep-diary-reminder-"+calUid()+"@pediatric-sleep-diary",
+    "DTSTAMP:"+stamp, "DTSTART;TZID="+tz+":"+start+"T"+hhmm+"00", "DURATION:PT5M",recurrence(),
     "SUMMARY:"+CAL_TITLE,
     "DESCRIPTION:"+calNote().replace(/,/g,"\\,"),
     "TRANSP:TRANSPARENT",
@@ -1771,8 +1834,9 @@ function calAppleHref(hm){
   const a = reminderAssignment(), count = reminderCount();
   return "reminders/"+hm.replace(":","")+".ics?s="+reminderFirst().replace(/-/g,"")
     + (count===null ? "" : "&n="+count)
-    + "&u="+(a ? a.start.replace(/-/g,"") : "daily")
-    + (a ? "&a=1" : "");
+    + "&u="+calUid()
+    + (a ? "&a=1" : "")
+    + "&z="+encodeURIComponent(phoneZone());
 }
 function calGoogleHref(hm){
   const d = reminderFirst().replace(/-/g,"");
@@ -1781,8 +1845,20 @@ function calGoogleHref(hm){
     + "&text="+encodeURIComponent(CAL_TITLE)
     + "&details="+encodeURIComponent(calNote())
     + "&dates="+d+"T"+t+"/"+d+"T"+end
-    + "&recur="+encodeURIComponent(recurrence());
+    + "&recur="+encodeURIComponent(recurrence())
+    + "&ctz="+encodeURIComponent(phoneZone());
 }
+/* What the button will add, in words, before the parent taps it */
+function calSummary(hm){
+  const count = reminderCount(), first = reminderFirst();
+  const from = first===addDays(isoToday(),1) ? "tomorrow" : fmtDate(first);
+  return "Daily at "+clockFromHM(hm)+", "
+    + (count===null ? "starting "+from+", no end date. "
+      : count===1 ? "one morning only, "+from+". "
+      : "starting "+from+", through "+fmtDate(addDays(first,count-1))+" ("+count+" mornings). ");
+}
+/* Reminders added before 2.11.2 had no time zone and could ring hours early */
+function calNeedsRedo(){ return !!state.meta.calAddedAt && !state.meta.calTz; }
 function calendarReminder(){
   const box = el("div",{id:"calReminder"});
   if (reminderCount()===0) {
@@ -1790,28 +1866,32 @@ function calendarReminder(){
     return box;
   }
   const time = calDefaultTime();
+  const added = ()=>{ beginAssignment(); state.meta.calAddedAt = new Date().toISOString(); state.meta.calTz = phoneZone(); saveState(); };
   /* same tab on purpose: iOS shows its "Add to Calendar" sheet over the
      diary; opened in a new tab (target=_blank) it showed only a blank page
      (iPhone simulator, iOS 26.5) */
-  const apple = el("a",{class:"btn-link btn-secondary",href:calAppleHref(time),
-    onclick:()=>{ beginAssignment(); state.meta.calAddedAt = new Date().toISOString(); saveState(); }},"Add to Apple Calendar (iPhone)");
-  const google = el("a",{class:"btn-link btn-secondary",href:calGoogleHref(time),target:"_blank",rel:"noopener",
-    onclick:()=>{ beginAssignment(); state.meta.calAddedAt = new Date().toISOString(); saveState(); }},"Add to Google Calendar");
+  const apple = el("a",{class:"btn-link btn-secondary",href:calAppleHref(time),onclick:added},"Add to Apple Calendar (iPhone)");
+  const google = el("a",{class:"btn-link btn-secondary",href:calGoogleHref(time),target:"_blank",rel:"noopener",onclick:added},"Add to Google Calendar");
+  const summary = el("div",{class:"hint"},calSummary(time));
   const sel = el("select",{onchange:ev=>{
       state.meta.calTime = ev.target.value; saveState();
       apple.href = calAppleHref(ev.target.value); google.href = calGoogleHref(ev.target.value);
+      summary.textContent = calSummary(ev.target.value);
     }},
     CAL_TIMES.map(t=> el("option",{value:t, ...(t===time?{selected:""}:{})}, clockFromHM(t))));
+  if (calNeedsRedo()) box.append(el("div",{class:"warnmsg",role:"alert",style:"display:block"},
+    "The reminder you added before may ring at the wrong time, such as the middle of the night. Delete it in your calendar, then add it again here."));
   box.append(
     el("label",null,"Daily reminder, in your phone's calendar"),
     sel,
+    summary,
     el("div",{class:"cal-btns"}, apple, google),
     el("div",{class:"hint"},
-      "Save the event and check its alert in your calendar. "+(reminderCount()===null?"Repeats daily. ":"Runs for "+reminderCount()+(reminderCount()===1?" morning":" mornings")+" starting "+(reminderFirst()===addDays(isoToday(),1)?"tomorrow":fmtDate(reminderFirst()))+". ")
+      "Save the event and check its time and alert in your calendar. "
       + "The event is called “"+CAL_TITLE+"” and says nothing about your child. "
       + "On iPhone it goes on your main calendar. To move it, open it in the Calendar app and tap Edit. "
       + "To stop it, delete the event in your calendar."
-      + (state.meta.calAddedAt ? " You opened calendar setup on "+fmtDate(localIso(new Date(state.meta.calAddedAt)))+". Look in your calendar first, and add it again only if it isn't there." : "")));
+      + (state.meta.calAddedAt && !calNeedsRedo() ? " You opened calendar setup on "+fmtDate(localIso(new Date(state.meta.calAddedAt)))+". Look in your calendar first, and add it again only if it isn't there." : "")));
   return box;
 }
 const openSkipRuns = new Set();   /* folded runs of "don't remember" nights the parent opened */
@@ -2217,7 +2297,8 @@ function reminderButton(setLabel){
   const redo=!IS_NATIVE && !!state.meta.calAddedAt;
   if (reminderIsSet() && !redo) return null;
   return el("button",{class:"btn-ghost",style:"padding-left:0;text-align:left",onclick:openReminder},
-    redo ? "Reminder not in your calendar? Set it again" : setLabel);
+    calNeedsRedo() ? "Your reminder may ring at the wrong time. Set it again"
+      : redo ? "Reminder not in your calendar? Set it again" : setLabel);
 }
 function progressCard(a){
   const box=el("div",{class:"card progress"});
